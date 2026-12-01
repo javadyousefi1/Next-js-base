@@ -1,11 +1,12 @@
-# apps/online-shop-tools-admin — AGENTS.md
+# apps/online-shop-tools-front — AGENTS.md
 
-The Online Shop Tools backoffice: a lean copy of `apps/sample`/`apps/golden_pen` (same structure,
-rules and tooling) with phone-OTP auth against `apps/online-shop-tools-api` (a separate NestJS app
-at the repo root, excluded from this Bun workspace — see its own AGENTS.md). **Copy patterns from
-`apps/sample`** (names, folders, comments); repository rules: [`../../AGENTS.md`](../../AGENTS.md),
-app conventions: [`../sample/AGENTS.md`](../sample/AGENTS.md). No PWA, Redis, chat or access
-control (yet — single role, `admin`, may sign in at all). Dev/start port **3003**.
+Online Shop Tools' public site: the landing page at `/` plus, behind the login, the admin
+backoffice — a lean copy of `apps/sample`/`apps/golden_pen` (same structure, rules and tooling)
+with phone-OTP auth against `apps/online-shop-tools-api` (a separate NestJS app at the repo root,
+excluded from this Bun workspace — see its own AGENTS.md). **Copy patterns from `apps/sample`**
+(names, folders, comments); repository rules: [`../../AGENTS.md`](../../AGENTS.md), app
+conventions: [`../sample/AGENTS.md`](../sample/AGENTS.md). No PWA, Redis, chat or access control
+(yet — single role, `admin`, may sign in at all). Dev/start port **3003**.
 
 **Persian only** (RTL, `messages/fa.json`): one locale, no URL prefix (`/users`; next-intl
 rewrites to `[locale]` internally), no language switcher. Don't add English strings.
@@ -123,10 +124,18 @@ packages), each linking to its page. Deliberately minimal — no golden_pen-styl
 Jalali calendar; `useDashboardStats` cross-imports the list queries of other features purely for
 their `total` (one row, `pageSize: 1`), the same pattern golden_pen used for its own admin pulse.
 
-## No landing page
+## Landing
 
-`/`: `src/app/[locale]/(app)/page.tsx` just `redirect()`s to `/dashboard` — an internal tool has no
-public marketing page. `PUBLIC_ROUTES` is `[ROUTES.login]` only.
+`/` (`src/app/[locale]/(marketing)/page.tsx`, outside the authenticated `(app)` shell): the public
+product page, migrated verbatim from `javadyousefi1/online-shop-tools`'s `apps/sample` (its own
+`/studio` route, `features/landing`) — `features/landing/components/studio-landing.tsx` +
+`studio-landing.module.css` (CSS module; brand "رخت‌نما") + `look-preview.tsx`/`use-look-preview.ts`
+(the before/after slider), `public/landing/*.webp`, and the `Landing` message namespace (~75 keys).
+Only `ROUTES.studio` → `ROUTES.landing` changed in the component. `PUBLIC_ROUTES` is
+`[ROUTES.landing, ROUTES.login]`; every CTA on the page is `ROUTES.login`. Unlike every other page,
+`/` is meant to be indexed: `app/robots.ts` allows exactly `/` (`allow: "/$"`) and disallows
+everything else, and the page overrides the sitewide noindex `robots` metadata default
+(`lib/seo/metadata.ts`) back to `{ index: true, follow: true }`.
 
 ## Tests
 

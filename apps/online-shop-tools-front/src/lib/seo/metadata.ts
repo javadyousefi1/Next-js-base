@@ -7,7 +7,7 @@ import { env } from "@/env";
 import { LOCALE_META } from "@/i18n/locales";
 import type { AppLocale } from "@/i18n/routing";
 
-/** An admin panel is never indexed — see also `app/robots.ts`. */
+/** The default for every page except the landing one — see also `app/robots.ts`. */
 const robots: Metadata["robots"] = {
   index: false,
   follow: false,
@@ -24,7 +24,7 @@ export async function rootMetadata(locale: AppLocale): Promise<Metadata> {
     description: t("description"),
     applicationName: SITE.name,
     robots,
-    alternates: { canonical: ROUTES.login },
+    alternates: { canonical: ROUTES.landing },
     openGraph: {
       type: "website",
       siteName: SITE.name,
@@ -38,6 +38,7 @@ export async function rootMetadata(locale: AppLocale): Promise<Metadata> {
 }
 
 type PageNamespace =
+  | "Landing"
   | "Dashboard"
   | "Users"
   | "Models"

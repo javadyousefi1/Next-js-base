@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 
 import { isPublicRoute, ROUTES, sanitizeCallbackUrl } from "./routes";
 
-describe("only login is public; every other page needs a session", () => {
-  test("login is public, panel pages are not", () => {
+describe("the landing page and login are public; every panel page needs a session", () => {
+  test("landing and login are public, panel pages are not", () => {
+    expect(isPublicRoute(ROUTES.landing)).toBe(true);
     expect(isPublicRoute(ROUTES.login)).toBe(true);
     expect(isPublicRoute(ROUTES.dashboard)).toBe(false);
     expect(isPublicRoute(ROUTES.users)).toBe(false);

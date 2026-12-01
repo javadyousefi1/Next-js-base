@@ -59,7 +59,7 @@ use npm/yarn/pnpm here (the root `devEngines` pins Bun).
 apps/sample/             Next.js sample app: every package and feature in use — see apps/sample/AGENTS.md
 apps/golden_pen/         Golden Pen: Persian-only admin panel: phone-number auth (password, OTP, register), lean copy of sample — see apps/golden_pen/AGENTS.md
 apps/shokolet/           Persian chocolate gift-box builder with a live 3D preview (R3F + GSAP) — see apps/shokolet/AGENTS.md
-apps/online-shop-tools-admin/  Online Shop Tools backoffice: Persian-only admin panel, phone-OTP auth — lean copy of sample/golden_pen — see its AGENTS.md
+apps/online-shop-tools-front/  Online Shop Tools front: public landing + the Persian-only admin backoffice, phone-OTP auth — lean copy of sample/golden_pen — see its AGENTS.md
 apps/online-shop-tools-api/    Standalone NestJS backend for the admin panel above: own pnpm lockfile, excluded from this Bun workspace and from lint/format — see its AGENTS.md and README.md
 packages/http/           HttpClient (fetch inside): data or ApiError out, zod-validated responses
 packages/query/          React Query layer: QueryClient (retry, toasts), error reporter, typed `ApiError`

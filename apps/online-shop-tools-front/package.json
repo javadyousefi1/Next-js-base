@@ -1,8 +1,8 @@
 {
-  "name": "online-shop-tools-admin",
+  "name": "online-shop-tools-front",
   "version": "0.0.0",
   "private": true,
-  "description": "Online Shop Tools admin panel (Persian only): phone-OTP auth against online-shop-tools-api. Lean copy of apps/sample/apps/golden_pen (Next.js 16, BFF auth, React Query, i18n).",
+  "description": "Online Shop Tools front (Persian only): the public landing page and the admin backoffice, phone-OTP auth against online-shop-tools-api. Lean copy of apps/sample/apps/golden_pen (Next.js 16, BFF auth, React Query, i18n).",
   "type": "module",
   "scripts": {
     "build": "next build",
