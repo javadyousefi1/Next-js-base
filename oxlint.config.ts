@@ -45,7 +45,7 @@ export default defineConfig({
     // Vendored from shadcn-ui/ui as is (update by copying it again).
     ".claude/skills/shadcn/**",
     // Standalone NestJS/pnpm backend, outside this workspace; it has its own tsconfig and conventions.
-    "online-shop-tools-api/**",
+    "apps/online-shop-tools-api/**",
   ],
   rules: {
     // ── Language & TypeScript ──────────────────────────────────────────────────────────────

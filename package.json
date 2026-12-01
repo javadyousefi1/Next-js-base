@@ -5,6 +5,7 @@
   "description": "Production-ready Next.js monorepo base (Turborepo + Bun) with a sample app that uses every package and feature.",
   "workspaces": [
     "apps/*",
+    "!apps/online-shop-tools-api",
     "packages/*"
   ],
   "type": "module",
