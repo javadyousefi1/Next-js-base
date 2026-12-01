@@ -225,6 +225,17 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
     const strangerId = await insertUser(db, "09120000009");
     assert.equal((await service.list(strangerId, { page: 1, limit: 20 })).total, 0);
     await assert.rejects(service.detail(strangerId, first.id), /not found/);
+
+    const admin = await service.adminList({ page: 1, limit: 20 });
+    assert.equal(admin.total, 2);
+    assert.deepEqual(
+      admin.data.map(({ ownerId }) => ownerId),
+      [sellerId, sellerId],
+    );
+    assert.deepEqual(
+      (await service.adminList({ page: 1, limit: 20, ownerId: strangerId })).data,
+      [],
+    );
   });
 
   it("fails a generation whose input is missing at once, and refunds its credits", async () => {

@@ -12,6 +12,7 @@ import { Model } from "../../entities/model.entity";
 import { Pose } from "../../entities/pose.entity";
 import { StorageService } from "../../services/storage/storage.service";
 import { chargeCredits, readCreditSettings } from "../wallet/ledger";
+import { AdminListGenerationsDto } from "./dto/admin-list-generations.dto";
 import { CreateGenerationDto } from "./dto/create-generation.dto";
 import { ListGenerationsDto } from "./dto/list-generations.dto";
 import { generationJobs } from "./generation-job";
@@ -74,6 +75,24 @@ export class GenerationService {
     const generation = await this.generations.findOneBy({ id, ownerId });
     if (!generation) throw new NotFoundException("Generation not found");
     return this.toResponse(generation);
+  }
+
+  /** Every seller's generations, for the admin: optionally by status or seller. */
+  async adminList({ status, ownerId, ...pagination }: AdminListGenerationsDto) {
+    const [rows, total] = await this.generations.findAndCount({
+      where: { ...(status ? { status } : {}), ...(ownerId ? { ownerId } : {}) },
+      relations: { owner: true },
+      order: { createdAt: "DESC", id: "DESC" },
+      ...pageWindow(pagination),
+    });
+    const data = await Promise.all(
+      rows.map(async (row) => ({
+        ...(await this.toResponse(row)),
+        ownerId: row.ownerId,
+        ownerPhone: row.owner?.phone ?? null,
+      })),
+    );
+    return paginated(data, total, pagination);
   }
 
   /** Each choice must exist and be usable by this seller; returns their image keys. */

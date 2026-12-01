@@ -14,6 +14,8 @@ const config: UserConfig = {
         "sample",
         "shokolet",
         "golden_pen",
+        "online-shop-tools-api",
+        "online-shop-tools-admin",
         "access",
         "chat",
         "http",

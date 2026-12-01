@@ -6,13 +6,14 @@ import { CatalogItem } from "../../entities/catalog-item.entity";
 import { Generation } from "../../entities/generation.entity";
 import { Model } from "../../entities/model.entity";
 import { Pose } from "../../entities/pose.entity";
+import { AdminGenerationController } from "./admin-generation.controller";
 import { GenerationController } from "./generation.controller";
 import { GenerationService } from "./generation.service";
 
 /** HTTP side of generations: requests are saved with their job and read back. */
 @Module({
   imports: [TypeOrmModule.forFeature([Generation, CatalogItem, Model, Pose, Background])],
-  controllers: [GenerationController],
+  controllers: [GenerationController, AdminGenerationController],
   providers: [GenerationService],
 })
 export class GenerationModule {}

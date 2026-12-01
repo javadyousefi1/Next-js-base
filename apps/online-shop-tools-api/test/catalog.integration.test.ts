@@ -174,6 +174,27 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     assert.equal((await service.list(strangerId, { page: 1, limit: 20 })).total, 0);
   });
 
+  it("lets the admin list every seller's items, filtered by status or owner", async () => {
+    const service = new CatalogService(db, db.getRepository(CatalogItem), storage as never);
+    const mine = await service.create(ownerId, CatalogAudience.Men, { front: [{ buffer: png }] });
+    const strangerId = await insertUser(db, "09120000009");
+    await service.create(strangerId, CatalogAudience.Women, { front: [{ buffer: png }] });
+
+    const all = await service.adminList({ page: 1, limit: 20 });
+    assert.equal(all.total, 2);
+    assert.deepEqual(
+      all.data.map((item) => item.ownerId).sort(),
+      [ownerId, strangerId].sort(),
+    );
+
+    const onlyMine = await service.adminList({ page: 1, limit: 20, ownerId });
+    assert.deepEqual(
+      onlyMine.data.map((item) => item.id),
+      [mine.id],
+    );
+    assert.equal((await service.adminList({ page: 1, limit: 20, status: "completed" })).total, 0);
+  });
+
   it("has no result link before the item completes", async () => {
     const service = new CatalogService(db, db.getRepository(CatalogItem), storage as never);
     const id = await addItem();

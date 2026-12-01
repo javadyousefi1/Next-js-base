@@ -45,6 +45,12 @@ export class UserController {
     return this.userService.stats(dto);
   }
 
+  @Get("me")
+  @ApiOperation({ summary: "The signed-in user" })
+  me(@CurrentUser("id") userId: string) {
+    return this.userService.me(userId);
+  }
+
   @Patch()
   @ApiOperation({ summary: "Update own profile" })
   @ApiResponse({ status: 200, description: "Profile updated." })

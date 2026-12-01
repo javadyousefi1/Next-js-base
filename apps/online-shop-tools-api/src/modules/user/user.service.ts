@@ -59,6 +59,12 @@ export class UserService {
     }
   }
 
+  async me(userId: string): Promise<User> {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    return user;
+  }
+
   async updateProfile(userId: string, dto: UpdateUserDto): Promise<User> {
     const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException("User not found");

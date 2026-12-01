@@ -9,6 +9,7 @@ import { pageWindow, paginated } from "../../common/helpers/paginated";
 import { validateImage } from "../../common/helpers/validate-image";
 import { CatalogImage } from "../../entities/catalog-image.entity";
 import { CatalogItem } from "../../entities/catalog-item.entity";
+import { AdminListCatalogDto } from "./dto/admin-list-catalog.dto";
 import { StorageObject, StorageService } from "../../services/storage/storage.service";
 import {
   chargeCredits,
@@ -98,6 +99,24 @@ export class CatalogService {
     const item = await this.items.findOne({ where: { id, ownerId }, relations: { images: true } });
     if (!item) throw new NotFoundException("Catalog item not found");
     return this.toResponse(item);
+  }
+
+  /** Every seller's catalog items, for the admin: optionally by status or seller. */
+  async adminList({ status, ownerId, ...pagination }: AdminListCatalogDto) {
+    const [items, total] = await this.items.findAndCount({
+      where: { ...(status ? { status } : {}), ...(ownerId ? { ownerId } : {}) },
+      relations: { images: true, owner: true },
+      order: { createdAt: "DESC", id: "DESC" },
+      ...pageWindow(pagination),
+    });
+    const data = await Promise.all(
+      items.map(async (item) => ({
+        ...(await this.toResponse(item)),
+        ownerId: item.ownerId,
+        ownerPhone: item.owner?.phone ?? null,
+      })),
+    );
+    return paginated(data, total, pagination);
   }
 
   /** Rejects early, before anything is uploaded, when the balance cannot pay. */
