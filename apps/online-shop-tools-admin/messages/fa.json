@@ -1,0 +1,388 @@
+{
+  "Metadata": {
+    "title": "پنل مدیریت Online Shop Tools",
+    "description": "پنل مدیریت کاربران، کاتالوگ و اعتبار."
+  },
+  "Common": {
+    "appName": "پنل مدیریت",
+    "retry": "تلاش دوباره",
+    "error": {
+      "title": "مشکلی پیش آمد",
+      "description": "خطای غیرمنتظره‌ای رخ داد. دوباره تلاش کنید.",
+      "unauthorized": "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.",
+      "network": "خطای شبکه. اتصال خود را بررسی و دوباره تلاش کنید.",
+      "code": "کد خطا:"
+    }
+  },
+  "Modal": {
+    "confirm": "تأیید",
+    "cancel": "انصراف",
+    "ok": "باشه",
+    "close": "بستن"
+  },
+  "Nav": {
+    "main": "منوی اصلی",
+    "dashboard": "داشبورد",
+    "users": "کاربران",
+    "catalogManagement": "کاتالوگ مشترک",
+    "models": "مدل‌ها",
+    "poses": "ژست‌ها",
+    "backgrounds": "پس‌زمینه‌ها",
+    "creditManagement": "اعتبار و پرداخت",
+    "creditPackages": "بسته‌های اعتباری",
+    "creditSettings": "تنظیمات هزینه",
+    "wallets": "کیف پول",
+    "walletTransactions": "تراکنش‌ها",
+    "payments": "پرداخت‌ها",
+    "oversight": "نظارت",
+    "catalogItems": "کاتالوگ‌ها",
+    "generations": "تولیدها",
+    "settings": "تنظیمات",
+    "toggleSidebar": "باز و بسته کردن منو",
+    "breadcrumb": "مسیر صفحه",
+    "account": "حساب کاربری",
+    "logout": "خروج",
+    "skipToContent": "رفتن به محتوا",
+    "theme": "پوسته",
+    "adminLabel": "مدیر سیستم"
+  },
+  "Auth": {
+    "title": "ورود به پنل مدیریت",
+    "description": "شماره موبایل ادمین را وارد کنید.",
+    "phone": "شماره موبایل",
+    "phonePlaceholder": "09123456789",
+    "sendCode": "ارسال کد",
+    "sendingCode": "در حال ارسال…",
+    "code": "کد تأیید",
+    "codeSentTo": "کد تأیید به این شماره ارسال شد:",
+    "verify": "تأیید و ورود",
+    "verifying": "در حال بررسی…",
+    "resend": "ارسال دوباره کد",
+    "resendIn": "ارسال دوباره تا {seconds} ثانیه دیگر",
+    "changeNumber": "تغییر شماره",
+    "errors": {
+      "invalidCredentials": "شماره موبایل اشتباه است.",
+      "invalidCode": "کد واردشده اشتباه است یا منقضی شده است.",
+      "notAdmin": "این شماره دسترسی پنل مدیریت را ندارد.",
+      "cooldown": "کمی صبر کنید و دوباره تلاش کنید.",
+      "rateLimited": "تعداد تلاش‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
+      "generic": "مشکلی پیش آمد. دوباره تلاش کنید."
+    },
+    "validation": {
+      "phoneInvalid": "شماره موبایل معتبر وارد کنید، مثل 09123456789.",
+      "codeInvalid": "کد ۴ رقمی را وارد کنید."
+    }
+  },
+  "Dashboard": {
+    "title": "داشبورد",
+    "description": "نمای کلی کاربران، کاتالوگ‌ها و تولیدها.",
+    "stats": {
+      "users": "کل کاربران",
+      "catalogItems": "کاتالوگ‌ها",
+      "generations": "تولیدها",
+      "activePackages": "بسته‌های فعال"
+    }
+  },
+  "Users": {
+    "title": "کاربران",
+    "description": "فهرست کاربران، وضعیت تأیید و نقش هرکدام.",
+    "searchPlaceholder": "جستجوی شماره موبایل یا نام",
+    "roleFilter": "نقش",
+    "verificationFilter": "وضعیت تأیید",
+    "viewWallet": "مشاهده کیف‌پول",
+    "columns": {
+      "name": "نام",
+      "phone": "شماره موبایل",
+      "role": "نقش",
+      "status": "وضعیت",
+      "createdAt": "تاریخ عضویت"
+    },
+    "roles": {
+      "admin": "مدیر",
+      "user": "فروشنده"
+    },
+    "verifications": {
+      "verified": "تأییدشده",
+      "unverified": "تأییدنشده"
+    },
+    "deactivate": {
+      "action": "غیرفعال‌سازی",
+      "title": "غیرفعال‌سازی کاربر",
+      "text": "{name} غیرفعال شود؟ این کاربر دیگر نمی‌تواند وارد شود.",
+      "success": "کاربر غیرفعال شد."
+    }
+  },
+  "Settings": {
+    "title": "تنظیمات",
+    "description": "تنظیمات شخصی روی همین دستگاه ذخیره می‌شوند.",
+    "appearance": {
+      "title": "ظاهر",
+      "description": "حالت روشن، تیره یا هماهنگ با سیستم را انتخاب کنید."
+    }
+  },
+  "DataTable": {
+    "total": "{total, plural, =0 {بدون نتیجه} other {# نتیجه}}",
+    "rowsPerPage": "تعداد در هر صفحه",
+    "summary": "صفحه {page} از {pageCount}",
+    "first": "صفحه اول",
+    "previous": "صفحه قبل",
+    "next": "صفحه بعد",
+    "last": "صفحه آخر",
+    "filters": "فیلترها",
+    "filtersDescription": "با تغییر هر فیلتر، نتایج بلافاصله به‌روز می‌شوند.",
+    "filtersButton": "{count, plural, =0 {فیلترها} other {فیلترها، # فعال}}",
+    "clearAll": "پاک کردن همه",
+    "close": "بستن",
+    "all": "همه",
+    "resetFilters": "پاک کردن فیلترها",
+    "search": "جستجو",
+    "activeFilter": "{title}: {value}",
+    "removeFilter": "حذف فیلتر {title}",
+    "noData": {
+      "title": "هنوز موردی ثبت نشده است"
+    },
+    "error": {
+      "title": "دریافت اطلاعات انجام نشد"
+    },
+    "empty": {
+      "title": "نتیجه‌ای پیدا نشد",
+      "description": "فیلترها یا عبارت جستجو را تغییر دهید."
+    }
+  },
+  "Errors": {
+    "notFound": {
+      "title": "صفحه پیدا نشد",
+      "description": "صفحه‌ای که دنبالش هستید وجود ندارد یا جابه‌جا شده است.",
+      "back": "بازگشت به داشبورد"
+    }
+  },
+  "Theme": {
+    "toggle": "تغییر پوسته",
+    "light": "روشن",
+    "dark": "تیره",
+    "system": "سیستم"
+  },
+  "Models": {
+    "title": "مدل‌ها",
+    "description": "مدل‌های مشترک برای تولید تصویر (سه زاویه عکس).",
+    "create": "مدل جدید",
+    "columns": {
+      "image": "عکس",
+      "name": "نام",
+      "gender": "جنسیت",
+      "hasHijab": "حجاب",
+      "createdAt": "تاریخ ایجاد"
+    },
+    "genders": {
+      "male": "مرد",
+      "female": "زن"
+    },
+    "yes": "دارد",
+    "no": "ندارد",
+    "form": {
+      "createTitle": "مدل جدید",
+      "name": "نام مدل",
+      "nameRequired": "نام را وارد کنید.",
+      "gender": "جنسیت",
+      "hasHijab": "حجاب دارد",
+      "front": "عکس روبه‌رو",
+      "left": "عکس از چپ",
+      "right": "عکس از راست",
+      "dropImage": "عکس را بکشید یا کلیک کنید",
+      "imageHint": "JPEG، PNG یا WebP، حداکثر ۵ مگابایت",
+      "imageRequired": "این عکس لازم است.",
+      "create": "ایجاد",
+      "error": "خطا: {message}"
+    }
+  },
+  "Poses": {
+    "title": "ژست‌ها",
+    "description": "کاتالوگ مشترک ژست‌ها برای تولید تصویر.",
+    "create": "ژست جدید",
+    "nameFilter": "نام",
+    "searchPlaceholder": "",
+    "columns": {
+      "image": "عکس",
+      "name": "نام",
+      "createdAt": "تاریخ ایجاد"
+    },
+    "form": {
+      "createTitle": "ژست جدید",
+      "name": "نام ژست",
+      "image": "عکس",
+      "dropImage": "عکس را بکشید یا کلیک کنید",
+      "imageHint": "JPEG، PNG یا WebP، حداکثر ۵ مگابایت",
+      "imageRequired": "یک عکس لازم است.",
+      "create": "ایجاد",
+      "error": "خطا: {message}"
+    }
+  },
+  "Backgrounds": {
+    "title": "پس‌زمینه‌ها",
+    "description": "کاتالوگ مشترک پس‌زمینه‌ها برای تولید تصویر.",
+    "create": "پس‌زمینه جدید",
+    "nameFilter": "نام",
+    "searchPlaceholder": "",
+    "columns": {
+      "image": "عکس",
+      "name": "نام",
+      "createdAt": "تاریخ ایجاد"
+    },
+    "form": {
+      "createTitle": "پس‌زمینه جدید",
+      "name": "نام پس‌زمینه",
+      "image": "عکس",
+      "dropImage": "عکس را بکشید یا کلیک کنید",
+      "imageHint": "JPEG، PNG یا WebP، حداکثر ۵ مگابایت",
+      "imageRequired": "یک عکس لازم است.",
+      "create": "ایجاد",
+      "error": "خطا: {message}"
+    }
+  },
+  "CreditPackages": {
+    "title": "بسته‌های اعتباری",
+    "description": "بسته‌هایی که فروشنده‌ها می‌توانند با پرداخت تومانی بخرند.",
+    "create": "بستهٔ جدید",
+    "active": "فعال",
+    "inactive": "غیرفعال",
+    "columns": {
+      "name": "نام",
+      "credits": "اعتبار",
+      "priceToman": "قیمت (تومان)",
+      "active": "وضعیت",
+      "createdAt": "تاریخ ایجاد"
+    },
+    "form": {
+      "createTitle": "بستهٔ اعتباری جدید",
+      "name": "نام بسته",
+      "credits": "تعداد اعتبار",
+      "priceToman": "قیمت (تومان)",
+      "create": "ایجاد",
+      "error": "خطا: {message}",
+      "validation": {
+        "nameRequired": "نام را وارد کنید.",
+        "creditsInvalid": "تعداد اعتبار را درست وارد کنید.",
+        "priceInvalid": "قیمت را درست وارد کنید (حداقل ۱۰۰۰ تومان)."
+      }
+    }
+  },
+  "CreditSettings": {
+    "title": "تنظیمات هزینه",
+    "description": "هزینهٔ هر کاتالوگ و تولید، و اعتبار هدیهٔ ثبت‌نام.",
+    "catalogCost": "هزینهٔ هر کاتالوگ",
+    "catalogCostHint": "اعتباری که با ثبت هر کاتالوگ کم می‌شود.",
+    "generationCost": "هزینهٔ هر تولید",
+    "generationCostHint": "اعتباری که با هر درخواست تولید تصویر کم می‌شود.",
+    "signupBonus": "اعتبار هدیهٔ ثبت‌نام",
+    "signupBonusHint": "اعتباری که کاربر تازه در اولین ورود می‌گیرد.",
+    "save": "ذخیره",
+    "saved": "ذخیره شد."
+  },
+  "Wallets": {
+    "title": "کیف پول",
+    "description": "مشاهده و اصلاح دستی موجودی اعتبار یک کاربر.",
+    "userIdPlaceholder": "شناسهٔ کاربر (UUID)",
+    "search": "جستجو",
+    "balance": "موجودی: {balance} اعتبار",
+    "costs": "هزینهٔ فعلی: کاتالوگ {catalog} اعتبار، تولید {generation} اعتبار",
+    "adjust": {
+      "amount": "مقدار (مثبت برای افزایش، منفی برای کاهش)",
+      "note": "توضیح",
+      "submit": "اعمال تغییر",
+      "success": "موجودی به‌روزرسانی شد.",
+      "error": "خطا: {message}",
+      "validation": {
+        "amountRequired": "مقدار نمی‌تواند صفر باشد.",
+        "amountInvalid": "مقدار را درست وارد کنید.",
+        "noteRequired": "توضیح را وارد کنید."
+      }
+    }
+  },
+  "WalletTransactions": {
+    "title": "تراکنش‌های کیف پول",
+    "description": "تاریخچهٔ کامل اعتبار همهٔ کاربران.",
+    "userIdFilter": "شناسهٔ کاربر",
+    "columns": {
+      "userId": "کاربر",
+      "type": "نوع",
+      "amount": "مقدار",
+      "balanceAfter": "موجودی پس از آن",
+      "note": "توضیح",
+      "createdAt": "تاریخ"
+    },
+    "types": {
+      "signup_bonus": "هدیهٔ ثبت‌نام",
+      "purchase": "خرید بسته",
+      "charge": "کسر هزینه",
+      "refund": "بازگشت وجه",
+      "admin_adjustment": "اصلاح دستی ادمین"
+    }
+  },
+  "Payments": {
+    "title": "پرداخت‌ها",
+    "description": "خریدهای بسته‌های اعتباری از طریق زرین‌پال.",
+    "userIdFilter": "شناسهٔ کاربر",
+    "columns": {
+      "userId": "کاربر",
+      "credits": "اعتبار",
+      "amountToman": "مبلغ (تومان)",
+      "status": "وضعیت",
+      "refId": "کد رهگیری",
+      "failureReason": "دلیل شکست",
+      "createdAt": "تاریخ"
+    },
+    "statuses": {
+      "initiated": "شروع‌شده",
+      "paid": "پرداخت‌شده",
+      "failed": "ناموفق",
+      "expired": "منقضی‌شده"
+    }
+  },
+  "CatalogItems": {
+    "title": "نظارت بر کاتالوگ‌ها",
+    "description": "کاتالوگ‌های آماده‌سازی‌شده توسط همهٔ فروشنده‌ها.",
+    "statusFilter": "وضعیت",
+    "ownerIdFilter": "شناسهٔ فروشنده",
+    "columns": {
+      "result": "نتیجه",
+      "owner": "فروشنده",
+      "audience": "مخاطب",
+      "status": "وضعیت",
+      "creditsCharged": "اعتبار کسرشده",
+      "failureReason": "دلیل شکست",
+      "createdAt": "تاریخ"
+    },
+    "statuses": {
+      "queued": "در صف",
+      "retrying": "در حال تلاش مجدد",
+      "completed": "تکمیل‌شده",
+      "failed": "ناموفق"
+    },
+    "audiences": {
+      "women": "زنانه",
+      "men": "مردانه",
+      "girls": "دخترانه",
+      "boys": "پسرانه"
+    }
+  },
+  "Generations": {
+    "title": "نظارت بر تولیدها",
+    "description": "درخواست‌های تولید تصویر همهٔ فروشنده‌ها.",
+    "statusFilter": "وضعیت",
+    "ownerIdFilter": "شناسهٔ فروشنده",
+    "columns": {
+      "result": "نتیجه",
+      "owner": "فروشنده",
+      "status": "وضعیت",
+      "creditsCharged": "اعتبار کسرشده",
+      "failureReason": "دلیل شکست",
+      "createdAt": "تاریخ"
+    },
+    "statuses": {
+      "queued": "در صف",
+      "retrying": "در حال تلاش مجدد",
+      "completed": "تکمیل‌شده",
+      "failed": "ناموفق"
+    }
+  }
+}
