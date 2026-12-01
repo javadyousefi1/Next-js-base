@@ -16,6 +16,7 @@
     "**/test-results",
     "bun.lock",
     "**/next-env.d.ts",
-    ".claude/skills/shadcn"
+    ".claude/skills/shadcn",
+    "online-shop-tools-api"
   ]
 }

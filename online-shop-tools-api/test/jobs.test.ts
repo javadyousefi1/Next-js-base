@@ -1,0 +1,154 @@
+import * as assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { describe, it } from "node:test";
+
+import { Logger } from "@nestjs/common";
+
+import { AiGateway, simulatedFault } from "../src/ai/ai-gateway.service";
+import { AiUnavailableError } from "../src/ai/ai-limiter.service";
+import { isDatabaseOutage, isTransientDatabaseError } from "../src/common/helpers/database-errors";
+import { produceImage } from "../src/jobs/produce-image";
+import { deferralDelaySeconds } from "../src/jobs/row-jobs";
+import { catalogJobs } from "../src/modules/catalog/catalog-job";
+import { FakeStorage, testConfig, testPng } from "./support/test-env";
+
+Logger.overrideLogger(false);
+
+describe("job messages", () => {
+  const id = randomUUID();
+
+  it("accepts a valid payload and fills in a missing deferral", () => {
+    assert.deepEqual(catalogJobs.parse({ id, attempt: 2 }), { id, attempt: 2, deferral: 0 });
+    assert.deepEqual(catalogJobs.parse({ id, attempt: 1, deferral: 3 }), {
+      id,
+      attempt: 1,
+      deferral: 3,
+    });
+  });
+
+  it("rejects malformed payloads", () => {
+    assert.equal(catalogJobs.parse({ id, attempt: 1, deferral: -1 }), undefined);
+    assert.equal(catalogJobs.parse({ id, attempt: 9 }), undefined);
+    assert.equal(catalogJobs.parse({ id: "nope", attempt: 1 }), undefined);
+    assert.equal(catalogJobs.parse({ catalogId: id, attempt: 1 }), undefined, "old payload shape");
+    assert.equal(catalogJobs.parse(null), undefined);
+  });
+
+  it("doubles deferrals from 30 s up to 10 minutes", () => {
+    assert.deepEqual(
+      [0, 1, 2, 3, 4, 5, 50].map(deferralDelaySeconds),
+      [30, 60, 120, 240, 480, 600, 600],
+    );
+  });
+});
+
+describe("database error classification", () => {
+  it("treats connection failures as outages", () => {
+    assert.ok(isDatabaseOutage(Object.assign(new Error("x"), { code: "ECONNREFUSED" })));
+    assert.ok(isDatabaseOutage({ driverError: { code: "57P01" } }));
+    assert.ok(isDatabaseOutage(new Error("Connection terminated unexpectedly")));
+    assert.ok(
+      isDatabaseOutage(new Error("Client has encountered a connection error and is not queryable")),
+    );
+    assert.ok(!isDatabaseOutage(new TypeError("bug")));
+  });
+
+  it("treats deadlocks and serialization failures as transient", () => {
+    assert.ok(isTransientDatabaseError({ code: "40P01" }));
+    assert.ok(!isTransientDatabaseError({ code: "23505" }));
+  });
+});
+
+describe("producing an image", () => {
+  const job = (generate: (inputs: Buffer[]) => Promise<Buffer>) => ({
+    inputKeys: ["in"],
+    resultKey: "out",
+    generate,
+  });
+
+  it("stores the result and reports success", async () => {
+    const storage = new FakeStorage();
+    storage.objects.set("in", Buffer.from("x"));
+    const outcome = await produceImage(
+      storage as never,
+      job(async () => Buffer.from("result")),
+    );
+    assert.deepEqual(outcome, { result: "succeeded", resultKey: "out" });
+    assert.equal(storage.objects.get("out")?.toString(), "result");
+  });
+
+  it("fails on a missing input, defers on a storage or AI outage, fails on a generation error", async () => {
+    const storage = new FakeStorage();
+    const ok = async () => Buffer.from("result");
+    assert.equal((await produceImage(storage as never, job(ok))).result, "failed", "missing input");
+
+    storage.objects.set("in", Buffer.from("x"));
+    storage.mode = "down";
+    assert.equal(
+      (await produceImage(storage as never, job(ok))).result,
+      "deferred",
+      "storage down",
+    );
+
+    storage.mode = "uploadDown";
+    assert.equal((await produceImage(storage as never, job(ok))).result, "deferred", "upload down");
+
+    storage.mode = "ok";
+    const unavailable = async () => Promise.reject(new AiUnavailableError("busy"));
+    assert.equal(
+      (await produceImage(storage as never, job(unavailable))).result,
+      "deferred",
+      "AI busy",
+    );
+    const broken = async () => Promise.reject(new Error("refused"));
+    assert.equal((await produceImage(storage as never, job(broken))).result, "failed", "AI error");
+  });
+});
+
+describe("AI gateway", () => {
+  const task = (id: string, attempt = 1, deferral = 0) => ({ id, attempt, deferral });
+
+  it("decides test faults from the row ID", () => {
+    assert.equal(simulatedFault(task("0abc", 4)), "this row always fails");
+    assert.equal(simulatedFault(task("1abc", 1)), "the first attempt fails");
+    assert.equal(simulatedFault(task("2abc", 2)), undefined);
+    assert.equal(simulatedFault(task("3abc", 1, 0)), "rate limited");
+    assert.equal(simulatedFault(task("3abc", 1, 1)), undefined);
+    assert.equal(simulatedFault(task("4abc", 1)), undefined);
+  });
+
+  /** A gateway with fault injection on and a limiter that records its calls. */
+  function gateway(overrides: Record<string, unknown> = {}) {
+    const calls: string[] = [];
+    const limiter = {
+      acquire: async () => (calls.push("acquire"), "token"),
+      release: async () => void calls.push("release"),
+      pause: async (seconds: number) => void calls.push(`pause ${seconds}s`),
+    };
+    const config = testConfig({ fakeAi: { latencyMs: 0, injectFaults: true }, ...overrides });
+    return { ai: new AiGateway(limiter as never, config), calls };
+  }
+
+  it("holds a limiter slot for every call and releases it, even when the call fails", async () => {
+    const { ai, calls } = gateway();
+    const photo = await testPng();
+    await ai.prepareGarment(task("4abc"), [photo]);
+    await assert.rejects(ai.prepareGarment(task("0abc"), [photo]), /Injected fault/);
+    assert.deepEqual(calls, ["acquire", "release", "acquire", "release"]);
+  });
+
+  it("turns a 429 into a shared pause and a deferral", async () => {
+    const { ai, calls } = gateway();
+    await assert.rejects(ai.prepareGarment(task("3abc"), [await testPng()]), AiUnavailableError);
+    assert.deepEqual(calls, ["acquire", "pause 5s", "release"]);
+  });
+
+  it("cuts off a call that takes too long", async () => {
+    const { ai } = gateway({
+      fakeAi: { latencyMs: 0, injectFaults: false },
+      ai: { maxConcurrency: 5, maxPerMinute: 60, timeoutMs: 1 },
+    });
+    const big = await testPng(4000, 3000);
+    await assert.rejects(ai.prepareGarment(task("4abc"), [big, big, big]), /timed out/);
+  });
+});

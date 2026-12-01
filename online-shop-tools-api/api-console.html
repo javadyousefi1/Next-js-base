@@ -1,0 +1,874 @@
+<!doctype html>
+<!--
+  API console for local testing. Open this file in a browser (double click).
+  Start the API first: `bun run dev:api` (http://localhost:3001, NODE_ENV=development).
+  Development allows the "null" origin a page opened from disk sends, so CORS works.
+-->
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <title>کنسول API — Online Shop Tools</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.6 Tahoma,
+          Vazirmatn,
+          sans-serif;
+        background: #f4f5f7;
+        color: #1d2330;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 16px;
+        background: #1d2330;
+        color: #fff;
+      }
+      header input {
+        width: 220px;
+        direction: ltr;
+      }
+      header .status {
+        margin-inline-start: auto;
+        font-size: 13px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 420px;
+        gap: 16px;
+        padding: 16px;
+      }
+      details.panel {
+        background: #fff;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        box-shadow: 0 1px 2px #0001;
+      }
+      details.panel > summary {
+        padding: 10px 14px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      details.panel > div {
+        padding: 0 14px 14px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      label {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      input,
+      select,
+      button,
+      textarea {
+        font: inherit;
+        padding: 5px 8px;
+        border: 1px solid #c8ccd4;
+        border-radius: 6px;
+      }
+      input[type="file"] {
+        max-width: 200px;
+        padding: 2px;
+      }
+      button {
+        background: #2f6fed;
+        color: #fff;
+        border-color: #2f6fed;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: #fff;
+        color: #2f6fed;
+      }
+      button.danger {
+        background: #d33;
+        border-color: #d33;
+      }
+      .ltr {
+        direction: ltr;
+        text-align: left;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .card {
+        border: 1px solid #e3e6eb;
+        border-radius: 8px;
+        padding: 8px;
+        font-size: 12px;
+      }
+      .card img {
+        width: 100%;
+        max-height: 180px;
+        object-fit: contain;
+        background: #eef0f3;
+        border-radius: 4px;
+        margin-top: 4px;
+      }
+      .card .thumbs {
+        display: flex;
+        gap: 4px;
+      }
+      .card .thumbs img {
+        width: 33%;
+        height: 70px;
+      }
+      .card code {
+        font-size: 11px;
+        word-break: break-all;
+      }
+      .badge {
+        display: inline-block;
+        padding: 0 6px;
+        border-radius: 10px;
+        color: #fff;
+        font-size: 11px;
+      }
+      .queued,
+      .retrying {
+        background: #e3a008;
+      }
+      .completed {
+        background: #16a34a;
+      }
+      .failed {
+        background: #d33;
+      }
+      #log {
+        position: sticky;
+        top: 64px;
+        height: calc(100vh - 80px);
+        overflow: auto;
+        background: #111827;
+        color: #e5e7eb;
+        border-radius: 8px;
+        padding: 10px;
+        font:
+          12px/1.5 ui-monospace,
+          Menlo,
+          monospace;
+        direction: ltr;
+        text-align: left;
+      }
+      #log .entry {
+        border-bottom: 1px solid #374151;
+        padding: 6px 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      #log .ok {
+        color: #4ade80;
+      }
+      #log .err {
+        color: #f87171;
+      }
+      .hint {
+        color: #6b7280;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>کنسول API</strong>
+      <label>آدرس API <input id="base" /></label>
+      <button class="secondary" onclick="checkHealth()">Health</button>
+      <span class="status" id="authStatus"></span>
+      <button class="secondary" onclick="logout()">خروج</button>
+    </header>
+
+    <main>
+      <div>
+        <!-- ── Auth ── -->
+        <details class="panel" open>
+          <summary>ورود با OTP</summary>
+          <div>
+            <div class="row">
+              <label>موبایل <input id="phone" class="ltr" placeholder="09120000000" /></label>
+              <button onclick="getOtp()">ارسال کد</button>
+              <button class="secondary" onclick="resendOtp()">ارسال مجدد</button>
+            </div>
+            <div class="row">
+              <label>کد <input id="otp" class="ltr" size="6" /></label>
+              <button onclick="verifyOtp()">تأیید و ورود</button>
+            </div>
+            <p class="hint">در حالت توسعه (SMS_MODE=console) کد در کنسول API چاپ می‌شود.</p>
+            <div class="row">
+              <label>یا توکن را مستقیم وارد کنید <input id="tokenInput" class="ltr" /></label>
+              <button class="secondary" onclick="setToken($('tokenInput').value.trim())">
+                ذخیره توکن
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- ── Profile ── -->
+        <details class="panel">
+          <summary>پروفایل</summary>
+          <div class="row">
+            <label>نام <input id="firstName" /></label>
+            <label>نام خانوادگی <input id="lastName" /></label>
+            <button onclick="updateProfile()">ذخیره</button>
+          </div>
+        </details>
+
+        <!-- ── Catalog ── -->
+        <details class="panel" open>
+          <summary>کاتالوگ لباس (مرحلهٔ ۱)</summary>
+          <div>
+            <div class="row">
+              <label
+                >مخاطب
+                <select id="audience">
+                  <option>women</option>
+                  <option>men</option>
+                  <option>girls</option>
+                  <option>boys</option>
+                </select>
+              </label>
+              <label>جلو <input type="file" id="catFront" accept="image/*" /></label>
+              <label>پشت <input type="file" id="catBack" accept="image/*" /></label>
+              <label>تن‌خور <input type="file" id="catWorn" accept="image/*" /></label>
+              <button onclick="createCatalog()">ثبت لباس</button>
+            </div>
+            <div class="row">
+              <button class="secondary" onclick="listCatalog()">لیست کاتالوگ</button>
+              <label
+                ><input
+                  type="checkbox"
+                  id="catAuto"
+                  onchange="autoRefresh('catalog', this.checked)"
+                />
+                به‌روزرسانی خودکار</label
+              >
+            </div>
+            <div class="cards" id="catalogCards"></div>
+          </div>
+        </details>
+
+        <!-- ── Generations ── -->
+        <details class="panel" open>
+          <summary>درخواست تولید (مرحلهٔ ۲)</summary>
+          <div>
+            <div class="row">
+              <button class="secondary" onclick="loadChoices()">بارگذاری گزینه‌ها</button>
+              <span class="hint">لباس‌های کامل‌شده، مدل‌ها، ژست‌ها و پس‌زمینه‌ها</span>
+            </div>
+            <div class="row">
+              <label
+                >لباس
+                <select id="genCatalog"></select
+              ></label>
+              <label
+                >مدل
+                <select id="genModel"></select
+              ></label>
+              <label
+                >ژست
+                <select id="genPose"></select
+              ></label>
+              <label
+                >پس‌زمینه
+                <select id="genBackground"></select
+              ></label>
+              <button onclick="createGeneration()">ثبت درخواست</button>
+            </div>
+            <div class="row">
+              <button class="secondary" onclick="listGenerations()">لیست درخواست‌ها</button>
+              <label
+                ><input
+                  type="checkbox"
+                  id="genAuto"
+                  onchange="autoRefresh('generations', this.checked)"
+                />
+                به‌روزرسانی خودکار</label
+              >
+            </div>
+            <div class="cards" id="generationCards"></div>
+          </div>
+        </details>
+
+        <!-- ── Models ── -->
+        <details class="panel">
+          <summary>مدل‌ها</summary>
+          <div>
+            <div class="row">
+              <label>نام <input id="modelName" /></label>
+              <label
+                >جنسیت
+                <select id="modelGender">
+                  <option>female</option>
+                  <option>male</option>
+                </select></label
+              >
+              <label
+                >حجاب
+                <select id="modelHijab">
+                  <option>true</option>
+                  <option>false</option>
+                </select></label
+              >
+            </div>
+            <div class="row">
+              <label>جلو <input type="file" id="modelFront" accept="image/*" /></label>
+              <label>چپ <input type="file" id="modelLeft" accept="image/*" /></label>
+              <label>راست <input type="file" id="modelRight" accept="image/*" /></label>
+              <button onclick="createModel()">ثبت مدل</button>
+            </div>
+            <p class="hint">مدلی که ادمین بسازد بین همه مشترک است؛ مدل کاربر عادی فقط برای خودش.</p>
+            <button class="secondary" onclick="listModels()">لیست مدل‌ها</button>
+            <div class="cards" id="modelCards"></div>
+          </div>
+        </details>
+
+        <!-- ── Poses and backgrounds ── -->
+        <details class="panel">
+          <summary>ژست‌ها و پس‌زمینه‌ها (ثبت فقط برای ادمین)</summary>
+          <div>
+            <div class="row">
+              <label
+                >ژست
+                <select id="poseName">
+                  <option>Full body</option>
+                  <option>Mid body</option>
+                  <option>Upper body</option>
+                  <option>Lower body</option>
+                </select>
+              </label>
+              <input type="file" id="poseImage" accept="image/*" />
+              <button onclick="createSimple('poses', 'poseName', 'poseImage')">ثبت ژست</button>
+              <button class="secondary" onclick="listSimple('poses', 'poseCards')">
+                لیست ژست‌ها
+              </button>
+            </div>
+            <div class="cards" id="poseCards"></div>
+            <div class="row">
+              <label
+                >پس‌زمینه
+                <select id="backgroundName">
+                  <option>Studio</option>
+                  <option>Indoor</option>
+                  <option>Outdoor</option>
+                </select>
+              </label>
+              <input type="file" id="backgroundImage" accept="image/*" />
+              <button onclick="createSimple('backgrounds', 'backgroundName', 'backgroundImage')">
+                ثبت پس‌زمینه
+              </button>
+              <button class="secondary" onclick="listSimple('backgrounds', 'backgroundCards')">
+                لیست پس‌زمینه‌ها
+              </button>
+            </div>
+            <div class="cards" id="backgroundCards"></div>
+          </div>
+        </details>
+
+        <!-- ── Users (admin) ── -->
+        <details class="panel">
+          <summary>کاربران (فقط ادمین)</summary>
+          <div>
+            <div class="row">
+              <label>جستجو <input id="userSearch" /></label>
+              <label
+                >نقش
+                <select id="userRole">
+                  <option value="">همه</option>
+                  <option>admin</option>
+                  <option>user</option>
+                </select></label
+              >
+              <label
+                >تأیید
+                <select id="userVerification">
+                  <option value="">همه</option>
+                  <option>verified</option>
+                  <option>unverified</option>
+                </select></label
+              >
+              <button class="secondary" onclick="listUsers()">لیست</button>
+              <button class="secondary" onclick="userStats()">آمار</button>
+            </div>
+            <div class="row">
+              <label>شناسهٔ کاربر <input id="deleteUserId" class="ltr" size="38" /></label>
+              <button class="danger" onclick="deleteUser()">حذف (غیرفعال‌سازی)</button>
+            </div>
+            <p class="hint">
+              شماره‌های ادمین در <code class="ltr">apps/api/src/database/seed.ts</code> هستند؛ با
+              <code class="ltr">pnpm --dir apps/api run seed</code> ادمین می‌شوند.
+            </p>
+          </div>
+        </details>
+
+        <!-- ── Credits ── -->
+        <details class="panel">
+          <summary>اعتبار و پرداخت</summary>
+          <div>
+            <div class="row">
+              <button class="secondary" onclick="api('GET', '/api/wallet')">
+                موجودی و هزینه‌ها
+              </button>
+              <button class="secondary" onclick="api('GET', '/api/wallet/transactions')">
+                تراکنش‌های من
+              </button>
+              <button class="secondary" onclick="api('GET', '/api/wallet/payments')">
+                پرداخت‌های من
+              </button>
+              <button class="secondary" onclick="api('GET', '/api/credit-packages')">
+                بسته‌ها
+              </button>
+            </div>
+            <div class="row">
+              <label>شناسهٔ بسته <input id="packageId" class="ltr" size="38" /></label>
+              <button onclick="purchase()">خرید (لینک زرین‌پال)</button>
+            </div>
+            <div class="row">
+              <label>Authority <input id="authority" class="ltr" size="38" /></label>
+              <button onclick="verifyPayment()">تأیید پرداخت</button>
+            </div>
+            <p class="hint">ادمین:</p>
+            <div class="row">
+              <label>نام <input id="packageName" value="Starter" /></label>
+              <label>اعتبار <input id="packageCredits" type="number" value="100" /></label>
+              <label>قیمت (تومان) <input id="packagePrice" type="number" value="50000" /></label>
+              <button class="secondary" onclick="createPackage()">ساخت بسته</button>
+            </div>
+            <div class="row">
+              <label>هزینهٔ کاتالوگ <input id="catalogCost" type="number" /></label>
+              <label>هزینهٔ تولید <input id="generationCost" type="number" /></label>
+              <button class="secondary" onclick="updateCosts()">ذخیرهٔ هزینه‌ها</button>
+              <button class="secondary" onclick="api('GET', '/api/admin/credit-settings')">
+                هزینه‌های فعلی
+              </button>
+            </div>
+            <div class="row">
+              <label>شناسهٔ کاربر <input id="adjustUserId" class="ltr" size="38" /></label>
+              <label>مقدار (+/−) <input id="adjustAmount" type="number" value="50" /></label>
+              <label>توضیح <input id="adjustNote" value="manual" /></label>
+              <button class="secondary" onclick="adjustWallet()">اعمال</button>
+            </div>
+            <div class="row">
+              <button class="secondary" onclick="api('GET', '/api/admin/wallet-transactions')">
+                همهٔ تراکنش‌ها
+              </button>
+              <button class="secondary" onclick="api('GET', '/api/admin/payments')">
+                همهٔ پرداخت‌ها
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- ── Any request ── -->
+        <details class="panel">
+          <summary>درخواست دلخواه</summary>
+          <div>
+            <div class="row ltr">
+              <select id="rawMethod">
+                <option>GET</option>
+                <option>POST</option>
+                <option>PATCH</option>
+                <option>PUT</option>
+                <option>DELETE</option>
+              </select>
+              <input id="rawPath" class="ltr" size="40" value="/health" />
+              <button onclick="rawRequest()">ارسال</button>
+            </div>
+            <textarea
+              id="rawBody"
+              class="ltr"
+              rows="4"
+              style="width: 100%"
+              placeholder='{"key": "value"} (JSON body)'
+            ></textarea>
+          </div>
+        </details>
+      </div>
+
+      <div id="log"></div>
+    </main>
+
+    <script>
+      // ── State and basics ──────────────────────────────────────────────────
+      const $ = (id) => document.getElementById(id);
+      const state = {
+        base: localStorage.getItem("apiBase") || "http://localhost:3001",
+        token: localStorage.getItem("apiToken") || "",
+      };
+      const timers = {};
+
+      $("base").value = state.base;
+      $("base").onchange = () => {
+        state.base = $("base").value.trim().replace(/\/+$/, "");
+        localStorage.setItem("apiBase", state.base);
+      };
+
+      function setToken(token) {
+        state.token = token;
+        localStorage.setItem("apiToken", token);
+        showAuthStatus();
+      }
+      function logout() {
+        setToken("");
+      }
+      function showAuthStatus() {
+        if (!state.token) return ($("authStatus").textContent = "وارد نشده‌اید");
+        try {
+          const claims = JSON.parse(atob(state.token.split(".")[1]));
+          $("authStatus").textContent = `${claims.phone} · نقش در توکن: ${claims.role}`;
+        } catch {
+          $("authStatus").textContent = "توکن ذخیره شده";
+        }
+      }
+      showAuthStatus();
+
+      // Builds an element: h("div", { className: "card" }, "text", child, ...).
+      function h(tag, attrs = {}, ...children) {
+        const el = Object.assign(document.createElement(tag), attrs);
+        for (const child of children.flat()) if (child != null) el.append(child);
+        return el;
+      }
+
+      function log(title, status, body) {
+        const ok = typeof status === "number" && status < 400;
+        const entry = h(
+          "div",
+          { className: "entry" },
+          h("span", { className: ok ? "ok" : "err" }, `${status} `),
+          `${title}\n`,
+          typeof body === "string" ? body : JSON.stringify(body, null, 2),
+        );
+        $("log").prepend(entry);
+      }
+
+      // ── Calling the API ───────────────────────────────────────────────────
+      /**
+       * Sends a request with the saved token and logs it. Returns the response's
+       * `data` field. `quiet` skips logging successful calls (auto refresh).
+       */
+      async function api(method, path, { json, form, query, quiet } = {}) {
+        const url = new URL(path, state.base + "/");
+        for (const [key, value] of Object.entries(query ?? {})) {
+          if (value !== "" && value != null) url.searchParams.set(key, value);
+        }
+        const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
+        let body;
+        if (json) {
+          headers["Content-Type"] = "application/json";
+          body = JSON.stringify(json);
+        } else if (form) {
+          body = form;
+        }
+
+        let response;
+        try {
+          response = await fetch(url, { method, headers, body });
+        } catch (error) {
+          log(
+            `${method} ${url.pathname}`,
+            "network error",
+            "API در دسترس نیست. مطمئن شوید API روی آدرس بالا و با NODE_ENV=development اجراست.",
+          );
+          throw error;
+        }
+        const text = await response.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = text;
+        }
+        if (!quiet || !response.ok)
+          log(`${method} ${url.pathname}${url.search}`, response.status, data);
+        if (!response.ok) throw new Error(data?.message ?? response.statusText);
+        return data?.data ?? data;
+      }
+
+      /** Loads an image that needs the bearer token (model, pose, background routes). */
+      async function authorizedImage(url) {
+        const response = await fetch(url, { headers: { Authorization: `Bearer ${state.token}` } });
+        return response.ok ? URL.createObjectURL(await response.blob()) : "";
+      }
+
+      function addFile(form, field, inputId) {
+        const file = $(inputId).files[0];
+        if (file) form.append(field, file);
+      }
+
+      function autoRefresh(name, on) {
+        clearInterval(timers[name]);
+        const reload = {
+          catalog: () => listCatalog(true),
+          generations: () => listGenerations(true),
+        }[name];
+        if (on) timers[name] = setInterval(reload, 3000);
+      }
+
+      const badge = (status) => h("span", { className: `badge ${status}` }, status);
+      const idLine = (id) => h("div", {}, h("code", {}, id));
+
+      // ── Health and auth ───────────────────────────────────────────────────
+      const checkHealth = () => api("GET", "health");
+
+      async function getOtp() {
+        await api("POST", "api/getOtp", { json: { phone: $("phone").value.trim() } });
+      }
+      async function resendOtp() {
+        await api("POST", "api/resendOtp", { json: { phone: $("phone").value.trim() } });
+      }
+      async function verifyOtp() {
+        const data = await api("POST", "api/verifyOtp", {
+          json: { phone: $("phone").value.trim(), otp: $("otp").value.trim() },
+        });
+        setToken(data.accessToken);
+      }
+
+      async function updateProfile() {
+        const json = {};
+        if ($("firstName").value) json.firstName = $("firstName").value;
+        if ($("lastName").value) json.lastName = $("lastName").value;
+        await api("PATCH", "user", { json });
+      }
+
+      // ── Catalog ───────────────────────────────────────────────────────────
+      async function createCatalog() {
+        const form = new FormData();
+        form.append("audience", $("audience").value);
+        addFile(form, "front", "catFront");
+        addFile(form, "back", "catBack");
+        addFile(form, "worn", "catWorn");
+        await api("POST", "api/catalog", { form });
+        await listCatalog();
+      }
+
+      async function listCatalog(quiet = false) {
+        const page = await api("GET", "api/catalog", { query: { limit: 50 }, quiet });
+        $("catalogCards").replaceChildren(
+          ...page.data.map((item) =>
+            h(
+              "div",
+              { className: "card" },
+              h(
+                "div",
+                {},
+                badge(item.status),
+                ` ${item.audience} · ${new Date(item.createdAt).toLocaleString("fa-IR")}`,
+              ),
+              idLine(item.id),
+              h(
+                "div",
+                { className: "thumbs" },
+                item.images.map((image) => h("img", { src: image.originalUrl, title: image.view })),
+              ),
+              item.resultUrl
+                ? h("img", { src: item.resultUrl, title: "خروجی مرحلهٔ ۱" })
+                : h("div", { className: "hint" }, "خروجی هنوز آماده نیست"),
+            ),
+          ),
+        );
+      }
+
+      // ── Generations ───────────────────────────────────────────────────────
+      function fillSelect(id, items, label) {
+        $(id).replaceChildren(...items.map((item) => h("option", { value: item.id }, label(item))));
+      }
+
+      async function loadChoices() {
+        const [catalog, models, poses, backgrounds] = await Promise.all([
+          api("GET", "api/catalog", { query: { limit: 100 } }),
+          api("GET", "api/models", { query: { limit: 100 } }),
+          api("GET", "api/poses", { query: { limit: 100 } }),
+          api("GET", "api/backgrounds", { query: { limit: 100 } }),
+        ]);
+        const ready = catalog.data.filter((item) => item.status === "completed");
+        fillSelect("genCatalog", ready, (item) => `${item.audience} · ${item.id.slice(0, 8)}`);
+        fillSelect(
+          "genModel",
+          models.data,
+          (model) => `${model.name} (${model.gender ?? "?"}${model.creatorId ? "، شخصی" : ""})`,
+        );
+        fillSelect("genPose", poses.data, (pose) => `${pose.name} · ${pose.id.slice(0, 8)}`);
+        fillSelect("genBackground", backgrounds.data, (bg) => `${bg.name} · ${bg.id.slice(0, 8)}`);
+      }
+
+      async function createGeneration() {
+        await api("POST", "api/generations", {
+          json: {
+            catalogId: $("genCatalog").value,
+            modelId: $("genModel").value,
+            poseId: $("genPose").value,
+            backgroundId: $("genBackground").value,
+          },
+        });
+        await listGenerations();
+      }
+
+      async function listGenerations(quiet = false) {
+        const page = await api("GET", "api/generations", { query: { limit: 50 }, quiet });
+        $("generationCards").replaceChildren(
+          ...page.data.map((generation) =>
+            h(
+              "div",
+              { className: "card" },
+              h(
+                "div",
+                {},
+                badge(generation.status),
+                ` ${new Date(generation.createdAt).toLocaleString("fa-IR")}`,
+              ),
+              idLine(generation.id),
+              h(
+                "div",
+                { className: "hint" },
+                `لباس ${generation.catalogId.slice(0, 8)} · مدل ${generation.modelId.slice(0, 8)}`,
+              ),
+              generation.resultUrl
+                ? h("img", { src: generation.resultUrl, title: "تصویر نهایی" })
+                : null,
+            ),
+          ),
+        );
+      }
+
+      // ── Models, poses, backgrounds ────────────────────────────────────────
+      async function createModel() {
+        const form = new FormData();
+        form.append("name", $("modelName").value);
+        form.append("gender", $("modelGender").value);
+        form.append("hasHijab", $("modelHijab").value);
+        addFile(form, "front", "modelFront");
+        addFile(form, "left", "modelLeft");
+        addFile(form, "right", "modelRight");
+        await api("POST", "api/models", { form });
+        await listModels();
+      }
+
+      async function listModels() {
+        const page = await api("GET", "api/models", { query: { limit: 50 } });
+        const cards = await Promise.all(
+          page.data.map(async (model) => {
+            const urls = await Promise.all(
+              ["front", "left", "right"].map((angle) => authorizedImage(model.images[angle])),
+            );
+            return h(
+              "div",
+              { className: "card" },
+              h(
+                "div",
+                {},
+                `${model.name} · ${model.gender ?? "?"} · حجاب: ${model.hasHijab ?? "?"} · ${model.creatorId ? "شخصی" : "مشترک"}`,
+              ),
+              idLine(model.id),
+              h(
+                "div",
+                { className: "thumbs" },
+                urls.map((src) => h("img", { src })),
+              ),
+            );
+          }),
+        );
+        $("modelCards").replaceChildren(...cards);
+      }
+
+      async function createSimple(kind, nameId, imageId) {
+        const form = new FormData();
+        form.append("name", $(nameId).value);
+        addFile(form, "image", imageId);
+        await api("POST", `api/${kind}`, { form });
+        await listSimple(kind, kind === "poses" ? "poseCards" : "backgroundCards");
+      }
+
+      async function listSimple(kind, containerId) {
+        const page = await api("GET", `api/${kind}`, { query: { limit: 50 } });
+        const cards = await Promise.all(
+          page.data.map(async (row) =>
+            h(
+              "div",
+              { className: "card" },
+              h("div", {}, row.name),
+              idLine(row.id),
+              h("img", { src: await authorizedImage(row.imageUrl) }),
+            ),
+          ),
+        );
+        $(containerId).replaceChildren(...cards);
+      }
+
+      // ── Users (admin) ─────────────────────────────────────────────────────
+      const userFilters = () => ({
+        search: $("userSearch").value,
+        role: $("userRole").value,
+        verification: $("userVerification").value,
+      });
+      const listUsers = () => api("GET", "user", { query: { ...userFilters(), limit: 50 } });
+      const userStats = () => api("GET", "user/stats", { query: userFilters() });
+      async function deleteUser() {
+        const id = $("deleteUserId").value.trim();
+        if (id && confirm(`کاربر ${id} غیرفعال شود؟`)) await api("DELETE", `user/${id}`);
+      }
+
+      // ── Any request ───────────────────────────────────────────────────────
+      async function purchase() {
+        const { payUrl } = await api("POST", "/api/wallet/purchases", {
+          json: { packageId: $("packageId").value.trim() },
+        });
+        window.open(payUrl, "_blank");
+      }
+      function verifyPayment() {
+        return api("POST", "/api/wallet/purchases/verify", {
+          json: { authority: $("authority").value.trim() },
+        });
+      }
+      function createPackage() {
+        return api("POST", "/api/admin/credit-packages", {
+          json: {
+            name: $("packageName").value,
+            credits: Number($("packageCredits").value),
+            priceToman: Number($("packagePrice").value),
+          },
+        });
+      }
+      function updateCosts() {
+        const json = {};
+        if ($("catalogCost").value) json.catalogCost = Number($("catalogCost").value);
+        if ($("generationCost").value) json.generationCost = Number($("generationCost").value);
+        return api("PATCH", "/api/admin/credit-settings", { json });
+      }
+      function adjustWallet() {
+        return api("POST", `/api/admin/wallets/${$("adjustUserId").value.trim()}/adjust`, {
+          json: { amount: Number($("adjustAmount").value), note: $("adjustNote").value },
+        });
+      }
+      async function rawRequest() {
+        const text = $("rawBody").value.trim();
+        let json;
+        try {
+          json = text ? JSON.parse(text) : undefined;
+        } catch {
+          return log("raw request", "invalid JSON", "متن body یک JSON معتبر نیست");
+        }
+        await api($("rawMethod").value, $("rawPath").value.replace(/^\/+/, ""), { json });
+      }
+
+      // Errors are already shown in the log; keep the console quiet about them.
+      window.addEventListener("unhandledrejection", (event) => event.preventDefault());
+    </script>
+  </body>
+</html>

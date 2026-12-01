@@ -1,0 +1,44 @@
+import { DynamicModule, Module } from "@nestjs/common";
+
+import { AppConfigModule } from "./config/app-config.module";
+import { DatabaseModule } from "./database/database.module";
+import { AuthModule } from "./modules/auth/auth.module";
+import { BackgroundModule } from "./modules/background/background.module";
+import { CatalogWorkerModule } from "./modules/catalog/catalog-worker.module";
+import { CatalogModule } from "./modules/catalog/catalog.module";
+import { GenerationWorkerModule } from "./modules/generation/generation-worker.module";
+import { GenerationModule } from "./modules/generation/generation.module";
+import { HealthModule } from "./modules/health/health.module";
+import { ModelModule } from "./modules/model/model.module";
+import { PoseModule } from "./modules/pose/pose.module";
+import { UserModule } from "./modules/user/user.module";
+import { WalletWorkerModule } from "./modules/wallet/wallet-worker.module";
+import { WalletModule } from "./modules/wallet/wallet.module";
+import { CacheModule } from "./services/cache/cache.module";
+import { StorageModule } from "./services/storage/storage.module";
+
+@Module({})
+export class AppModule {
+  /** `withWorker` also runs the background workers in this process (RUN_MODE=all). */
+  static register({ withWorker }: { withWorker: boolean }): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        AppConfigModule,
+        DatabaseModule,
+        CacheModule,
+        StorageModule,
+        AuthModule,
+        CatalogModule,
+        GenerationModule,
+        UserModule,
+        HealthModule.register({ withWorker }),
+        ModelModule,
+        PoseModule,
+        BackgroundModule,
+        WalletModule,
+        ...(withWorker ? [CatalogWorkerModule, GenerationWorkerModule, WalletWorkerModule] : []),
+      ],
+    };
+  }
+}

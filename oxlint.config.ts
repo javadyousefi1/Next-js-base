@@ -44,6 +44,8 @@ export default defineConfig({
     "apps/sample/public/sw.js",
     // Vendored from shadcn-ui/ui as is (update by copying it again).
     ".claude/skills/shadcn/**",
+    // Standalone NestJS/pnpm backend, outside this workspace; it has its own tsconfig and conventions.
+    "online-shop-tools-api/**",
   ],
   rules: {
     // ── Language & TypeScript ──────────────────────────────────────────────────────────────
