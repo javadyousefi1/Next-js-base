@@ -27,6 +27,52 @@ function fakeAiConfig(nodeEnv: string) {
   return { latencyMs, injectFaults };
 }
 
+export type AiProvider = "stand-in" | "openai";
+
+const OPENAI_QUALITIES = ["low", "medium", "high", "auto"] as const;
+export type OpenAiQuality = (typeof OPENAI_QUALITIES)[number];
+
+/**
+ * The AI image provider. `stand-in` (default) arranges the photos with Sharp and
+ * costs nothing; `openai` calls the OpenAI Images API and needs OPENAI_API_KEY.
+ * OPENAI_BASE_URL may point at a relay outside Iran (the API refuses Iranian traffic).
+ */
+function aiProviderConfig() {
+  const provider = (process.env.AI_PROVIDER || "stand-in") as AiProvider;
+  if (provider !== "stand-in" && provider !== "openai") {
+    throw new Error("AI_PROVIDER must be stand-in or openai");
+  }
+  const apiKey = process.env.OPENAI_API_KEY?.trim() || undefined;
+  if (provider === "openai" && !apiKey) {
+    throw new Error("OPENAI_API_KEY is required when AI_PROVIDER=openai");
+  }
+  const quality = (process.env.OPENAI_IMAGE_QUALITY || "medium") as OpenAiQuality;
+  if (!OPENAI_QUALITIES.includes(quality)) {
+    throw new Error(`OPENAI_IMAGE_QUALITY must be one of ${OPENAI_QUALITIES.join(", ")}`);
+  }
+  const size = process.env.OPENAI_IMAGE_SIZE || "1024x1536";
+  if (size !== "auto" && !/^\d+x\d+$/.test(size)) {
+    throw new Error("OPENAI_IMAGE_SIZE must be WIDTHxHEIGHT or auto");
+  }
+  const moderation = process.env.OPENAI_IMAGE_MODERATION || "auto";
+  if (moderation !== "auto" && moderation !== "low") {
+    throw new Error("OPENAI_IMAGE_MODERATION must be auto or low");
+  }
+  return {
+    provider,
+    openai: {
+      apiKey,
+      baseUrl: (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, ""),
+      organization: process.env.OPENAI_ORGANIZATION || undefined,
+      project: process.env.OPENAI_PROJECT || undefined,
+      model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-flare",
+      quality,
+      size,
+      moderation: moderation as "auto" | "low",
+    },
+  };
+}
+
 /**
  * Allowed browser origins. In development it also allows "null", the origin a
  * page opened straight from disk sends, so `api-console.html` at the repository
@@ -97,9 +143,10 @@ export default () => {
     jobMaxWaitMinutes: wholeNumber("JOB_MAX_WAIT_MINUTES", 60, 5),
     jobReconcileIntervalSeconds: wholeNumber("JOB_RECONCILE_INTERVAL_SECONDS", 300, 5),
     ai: {
+      ...aiProviderConfig(),
       maxConcurrency: wholeNumber("AI_MAX_CONCURRENCY", 5, 1),
       maxPerMinute: wholeNumber("AI_MAX_PER_MINUTE", 60, 1),
-      timeoutMs: wholeNumber("AI_TIMEOUT_MS", 120_000, 1000),
+      timeoutMs: wholeNumber("AI_TIMEOUT_MS", 300_000, 1000),
     },
     fakeAi: fakeAiConfig(nodeEnv),
     outboxRetentionDays: wholeNumber("OUTBOX_RETENTION_DAYS", 7, 1),

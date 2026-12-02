@@ -8,7 +8,10 @@ import { Logger } from "@nestjs/common";
 import sharp = require("sharp");
 import { DataSource } from "typeorm";
 
+import { AiCallLog } from "../src/ai/ai-call-log.service";
+import { AiCall } from "../src/entities/ai-call.entity";
 import { CatalogImage } from "../src/entities/catalog-image.entity";
+import { AiUsageService } from "../src/modules/ai-usage/ai-usage.service";
 import { CatalogItem } from "../src/entities/catalog-item.entity";
 import { JobReconciler } from "../src/jobs/job-reconciler.service";
 import {
@@ -51,11 +54,15 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
 
   beforeEach(async () => {
     await db.query(
-      "TRUNCATE outbox_events, generations, catalog_images, catalog_items, users CASCADE",
+      "TRUNCATE ai_calls, outbox_events, generations, catalog_images, catalog_items, users CASCADE",
     );
     ownerId = await insertUser(db, "09120000001");
     storage = new FakeStorage();
-    processor = new CatalogProcessor(db, storage as never, testAi(config));
+    processor = new CatalogProcessor(
+      db,
+      storage as never,
+      testAi(config, new AiCallLog(db) as never),
+    );
   });
 
   /** Inserts an item with the given views; `bytes` replaces every original's content. */
@@ -93,6 +100,88 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     const metadata = await sharp(storage.objects.get(done.resultKey)).metadata();
     assert.equal(metadata.format, "webp");
     assert.equal(metadata.width, 3 * 64, "the three photos side by side");
+  });
+
+  it("records every AI call of an item in ai_calls", async () => {
+    const id = await addItem({ views: [CatalogView.Front, CatalogView.Back] });
+    await processor.process({ id: id, attempt: 1, deferral: 0 });
+
+    const calls = await db.getRepository(AiCall).findBy({ referenceId: id });
+    assert.equal(calls.length, 1);
+    const [call] = calls;
+    assert.equal(call.referenceType, "catalog_item");
+    assert.equal(call.status, "succeeded");
+    assert.equal(call.provider, "stand-in");
+    assert.equal(call.inputImages, 2);
+    assert.ok(call.durationMs >= 0);
+    assert.ok(call.outputBytes === null || call.outputBytes > 0);
+  });
+
+  it("keeps cost as a number and the JSON columns intact", async () => {
+    const id = randomUUID();
+    await new AiCallLog(db).record({
+      referenceType: "catalog_item",
+      referenceId: id,
+      attempt: 1,
+      deferral: 0,
+      provider: "openai",
+      operation: "images.edit",
+      model: "gpt-image-2.6-flare",
+      promptVersion: "catalog-v1",
+      status: "succeeded",
+      httpStatus: 200,
+      errorType: null,
+      errorCode: null,
+      errorMessage: null,
+      requestId: "req_1",
+      limiterWaitMs: 5,
+      startedAt: new Date(),
+      finishedAt: new Date(),
+      durationMs: 31_000,
+      providerProcessingMs: 30_500,
+      inputImages: 2,
+      inputBytes: 1234,
+      outputBytes: 999,
+      inputTokens: 1500,
+      inputTextTokens: 200,
+      inputImageTokens: 1300,
+      inputCachedTokens: 0,
+      outputTokens: 1000,
+      outputImageTokens: 1000,
+      outputTextTokens: 0,
+      totalTokens: 2500,
+      costUsd: 0.0414,
+      price: { textInput: 5, imageInput: 8, cachedInput: 2, imageOutput: 30, textOutput: 10 },
+      request: { prompt: "p", quality: "medium" },
+      response: { created: 1, usage: { total_tokens: 2500 } },
+      responseHeaders: { "x-request-id": "req_1" },
+    });
+    const saved = await db.getRepository(AiCall).findOneByOrFail({ referenceId: id });
+    assert.equal(saved.costUsd, 0.0414);
+    assert.equal(saved.price?.imageOutput, 30);
+    assert.deepEqual(saved.request, { prompt: "p", quality: "medium" });
+    assert.deepEqual(saved.responseHeaders, { "x-request-id": "req_1" });
+  });
+
+  it("shows the admin each item's AI calls, cost and totals", async () => {
+    const id = await addItem();
+    await processor.process({ id: id, attempt: 1, deferral: 0 });
+    const usage = new AiUsageService(db.getRepository(AiCall));
+    const service = new CatalogService(db, db.getRepository(CatalogItem), storage as never, usage);
+
+    const [row] = (await service.adminList({ page: 1, limit: 20 })).data;
+    assert.equal(row.aiCalls, 1);
+    assert.equal(row.aiCostUsd, 0, "the stand-in costs nothing");
+
+    const calls = await usage.list({ page: 1, limit: 20, referenceId: id });
+    assert.equal(calls.total, 1);
+    assert.equal(calls.data[0].status, "succeeded");
+
+    const summary = await usage.summary({ referenceType: "catalog_item" });
+    assert.equal(summary.calls, 1);
+    assert.equal(summary.succeeded, 1);
+    assert.equal(summary.failed, 0);
+    assert.deepEqual(summary.byStatus, [{ status: "succeeded", calls: 1 }]);
   });
 
   it("defers a storage outage without using an attempt", async () => {
@@ -140,7 +229,12 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
   });
 
   it("creates an item with one job, and shows it only to its owner", async () => {
-    const service = new CatalogService(db, db.getRepository(CatalogItem), storage as never);
+    const service = new CatalogService(
+      db,
+      db.getRepository(CatalogItem),
+      storage as never,
+      new AiUsageService(db.getRepository(AiCall)),
+    );
     const created = await service.create(ownerId, CatalogAudience.Men, {
       worn: [{ buffer: png }],
       front: [{ buffer: png }],
@@ -175,7 +269,12 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
   });
 
   it("lets the admin list every seller's items, filtered by status or owner", async () => {
-    const service = new CatalogService(db, db.getRepository(CatalogItem), storage as never);
+    const service = new CatalogService(
+      db,
+      db.getRepository(CatalogItem),
+      storage as never,
+      new AiUsageService(db.getRepository(AiCall)),
+    );
     const mine = await service.create(ownerId, CatalogAudience.Men, { front: [{ buffer: png }] });
     const strangerId = await insertUser(db, "09120000009");
     await service.create(strangerId, CatalogAudience.Women, { front: [{ buffer: png }] });
@@ -196,7 +295,12 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
   });
 
   it("has no result link before the item completes", async () => {
-    const service = new CatalogService(db, db.getRepository(CatalogItem), storage as never);
+    const service = new CatalogService(
+      db,
+      db.getRepository(CatalogItem),
+      storage as never,
+      new AiUsageService(db.getRepository(AiCall)),
+    );
     const id = await addItem();
     const detail = await service.detail(ownerId, id);
     assert.equal(detail.status, "queued");

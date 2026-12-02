@@ -10,7 +10,14 @@ import { isDatabaseOutage, isTransientDatabaseError } from "../src/common/helper
 import { produceImage } from "../src/jobs/produce-image";
 import { deferralDelaySeconds } from "../src/jobs/row-jobs";
 import { catalogJobs } from "../src/modules/catalog/catalog-job";
-import { FakeStorage, testConfig, testPng } from "./support/test-env";
+import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
+import {
+  FakeAiCallLog,
+  FakeStorage,
+  testConfig,
+  testPng,
+  unusedOpenAi,
+} from "./support/test-env";
 
 Logger.overrideLogger(false);
 
@@ -64,6 +71,7 @@ describe("producing an image", () => {
     inputKeys: ["in"],
     resultKey: "out",
     generate,
+    uploadRetryDelaysMs: [0, 0],
   });
 
   it("stores the result and reports success", async () => {
@@ -75,6 +83,35 @@ describe("producing an image", () => {
     );
     assert.deepEqual(outcome, { result: "succeeded", resultKey: "out" });
     assert.equal(storage.objects.get("out")?.toString(), "result");
+  });
+
+  it("does not call the AI again when an earlier delivery already stored the result", async () => {
+    const storage = new FakeStorage();
+    storage.objects.set("out", Buffer.from("paid for already"));
+    let calls = 0;
+    const outcome = await produceImage(
+      storage as never,
+      job(async () => (calls++, Buffer.from("again"))),
+    );
+    assert.deepEqual(outcome, { result: "succeeded", resultKey: "out" });
+    assert.equal(calls, 0);
+    assert.equal(storage.objects.get("out")?.toString(), "paid for already");
+  });
+
+  it("retries a failed upload in place, so a paid image is not generated twice", async () => {
+    const storage = new FakeStorage();
+    storage.objects.set("in", Buffer.from("x"));
+    const upload = storage.upload.bind(storage);
+    let failures = 2;
+    storage.upload = async (key: string, buffer: Buffer) => {
+      if (failures-- > 0) throw new Error("connect ECONNREFUSED");
+      return upload(key, buffer);
+    };
+    const outcome = await produceImage(
+      storage as never,
+      job(async () => Buffer.from("result")),
+    );
+    assert.deepEqual(outcome, { result: "succeeded", resultKey: "out" });
   });
 
   it("fails on a missing input, defers on a storage or AI outage, fails on a generation error", async () => {
@@ -107,6 +144,7 @@ describe("producing an image", () => {
 
 describe("AI gateway", () => {
   const task = (id: string, attempt = 1, deferral = 0) => ({ id, attempt, deferral });
+  const front = (image: Buffer) => ({ view: CatalogView.Front, image });
 
   it("decides test faults from the row ID", () => {
     assert.equal(simulatedFault(task("0abc", 4)), "this row always fails");
@@ -126,20 +164,32 @@ describe("AI gateway", () => {
       pause: async (seconds: number) => void calls.push(`pause ${seconds}s`),
     };
     const config = testConfig({ fakeAi: { latencyMs: 0, injectFaults: true }, ...overrides });
-    return { ai: new AiGateway(limiter as never, config), calls };
+    const log = new FakeAiCallLog();
+    return { ai: new AiGateway(limiter as never, config, log as never, unusedOpenAi()), calls, log };
   }
 
   it("holds a limiter slot for every call and releases it, even when the call fails", async () => {
-    const { ai, calls } = gateway();
+    const { ai, calls, log } = gateway();
     const photo = await testPng();
-    await ai.prepareGarment(task("4abc"), [photo]);
-    await assert.rejects(ai.prepareGarment(task("0abc"), [photo]), /Injected fault/);
+    await ai.prepareGarment(task("4abc"), [front(photo)], CatalogAudience.Women);
+    await assert.rejects(
+      ai.prepareGarment(task("0abc"), [front(photo)], CatalogAudience.Women),
+      /Injected fault/,
+    );
     assert.deepEqual(calls, ["acquire", "release", "acquire", "release"]);
+    assert.deepEqual(
+      log.records.map(({ referenceId, provider, status }) => [referenceId, provider, status]),
+      [
+        ["4abc", "stand-in", "succeeded"],
+        ["0abc", "stand-in", "error"],
+      ],
+      "every call is recorded, failed ones too",
+    );
   });
 
   it("turns a 429 into a shared pause and a deferral", async () => {
     const { ai, calls } = gateway();
-    await assert.rejects(ai.prepareGarment(task("3abc"), [await testPng()]), AiUnavailableError);
+    await assert.rejects(ai.prepareGarment(task("3abc"), [front(await testPng())], CatalogAudience.Women), AiUnavailableError);
     assert.deepEqual(calls, ["acquire", "pause 5s", "release"]);
   });
 
@@ -149,6 +199,6 @@ describe("AI gateway", () => {
       ai: { maxConcurrency: 5, maxPerMinute: 60, timeoutMs: 1 },
     });
     const big = await testPng(4000, 3000);
-    await assert.rejects(ai.prepareGarment(task("4abc"), [big, big, big]), /timed out/);
+    await assert.rejects(ai.prepareGarment(task("4abc"), [front(big), front(big), front(big)], CatalogAudience.Women), /timed out/);
   });
 });

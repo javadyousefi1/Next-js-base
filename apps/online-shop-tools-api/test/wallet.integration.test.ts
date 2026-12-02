@@ -133,7 +133,7 @@ describe("credits (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
 
   it("charges for a catalog item and refuses one it cannot pay for before uploading", async () => {
     const storage = new FakeStorage();
-    const catalog = new CatalogService(db, null as never, storage as never);
+    const catalog = new CatalogService(db, null as never, storage as never, null as never);
     const png = await testPng();
     await assert.rejects(
       catalog.create(userId, CatalogAudience.Men, { front: [{ buffer: png }] }),

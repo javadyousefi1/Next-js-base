@@ -1,21 +1,36 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { AiUnavailableError } from "../ai/ai-limiter.service";
 import { RESULT_IMAGE_TYPE } from "../ai/stand-in-image-ai";
 import { isMissingObject, StorageService } from "../services/storage/storage.service";
 import { JobOutcome } from "./row-jobs";
 
+/** A failed upload is retried in place after these waits (ms) before the job is deferred. Tests shorten them. */
+export const uploadRetry = { delaysMs: [1000, 3000, 9000] };
+
 /**
- * The three steps of an image job, with what each failure means:
+ * The steps of an image job, with what each failure means:
+ * 0. result already stored — an earlier delivery uploaded it, then could not record it:
+ *    succeeded without calling the AI again (a second call is paid again);
  * 1. download the inputs  — missing object: failed; storage down: deferred;
  * 2. generate the image   — AI unavailable: deferred; any other error: failed;
- * 3. upload the result    — storage down: deferred.
+ * 3. upload the result    — retried in place (the image is paid for), then deferred.
  * The upload key is fixed per row, so running a job twice writes the same object.
  */
 export async function produceImage(
-  storage: StorageService,
-  job: { inputKeys: string[]; resultKey: string; generate: (inputs: Buffer[]) => Promise<Buffer> },
+  storage: Pick<StorageService, "exists" | "downloadBuffer" | "upload">,
+  job: {
+    inputKeys: string[];
+    resultKey: string;
+    generate: (inputs: Buffer[]) => Promise<Buffer>;
+    uploadRetryDelaysMs?: number[];
+  },
 ): Promise<JobOutcome> {
   let inputs: Buffer[];
   try {
+    if (await storage.exists(job.resultKey)) {
+      return { result: "succeeded", resultKey: job.resultKey };
+    }
     inputs = await Promise.all(job.inputKeys.map((key) => storage.downloadBuffer(key)));
   } catch (error) {
     return isMissingObject(error)
@@ -33,10 +48,14 @@ export async function produceImage(
       : { result: "failed", reason };
   }
 
-  try {
-    await storage.upload(job.resultKey, image, RESULT_IMAGE_TYPE);
-  } catch {
-    return { result: "deferred", reason: "storage unavailable" };
+  for (const wait of [...(job.uploadRetryDelaysMs ?? uploadRetry.delaysMs), null]) {
+    try {
+      await storage.upload(job.resultKey, image, RESULT_IMAGE_TYPE);
+      return { result: "succeeded", resultKey: job.resultKey };
+    } catch {
+      if (wait === null) break;
+      await delay(wait);
+    }
   }
-  return { result: "succeeded", resultKey: job.resultKey };
+  return { result: "deferred", reason: "storage unavailable" };
 }

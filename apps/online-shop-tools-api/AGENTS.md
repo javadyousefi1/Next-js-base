@@ -12,7 +12,8 @@ Read [the backend guide](../../docs/backend.md) before changing an API module.
 - Background work belongs in the worker (`*WorkerModule`, started by `worker.ts`). A job that
   produces one result per row uses `RowJobs` (`src/jobs`); copy the generation module's job,
   processor and handler. Call the AI only through `AiGateway` (`src/ai`), which enforces the
-  limits shared by all workers.
+  limits shared by all workers and records every call (tokens, cost, time, errors) in
+  `ai_calls`. Changing a prompt in `src/ai/prompts.ts` → bump its version.
   Use the messaging module for every queue (`src/messaging/README.md`): enqueue with
   `enqueueMessage` in the transaction that writes the data, consume with a `MessageHandler` registered on
   `MessagingWorker`, and keep handlers idempotent. Never publish to RabbitMQ directly.

@@ -1,3 +1,4 @@
+import { AiCall } from "./ai-call.entity";
 import { Background } from "./background.entity";
 import { CatalogImage } from "./catalog-image.entity";
 import { CatalogItem } from "./catalog-item.entity";
@@ -27,4 +28,5 @@ export const ENTITIES = [
   CreditPackage,
   CreditPayment,
   Setting,
+  AiCall,
 ];

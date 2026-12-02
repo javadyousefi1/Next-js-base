@@ -2,6 +2,7 @@ import { DynamicModule, Module } from "@nestjs/common";
 
 import { AppConfigModule } from "./config/app-config.module";
 import { DatabaseModule } from "./database/database.module";
+import { AiUsageModule } from "./modules/ai-usage/ai-usage.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { BackgroundModule } from "./modules/background/background.module";
 import { CatalogWorkerModule } from "./modules/catalog/catalog-worker.module";
@@ -37,6 +38,7 @@ export class AppModule {
         PoseModule,
         BackgroundModule,
         WalletModule,
+        AiUsageModule,
         ...(withWorker ? [CatalogWorkerModule, GenerationWorkerModule, WalletWorkerModule] : []),
       ],
     };

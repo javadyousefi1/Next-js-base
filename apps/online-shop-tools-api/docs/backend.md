@@ -243,11 +243,31 @@ Every AI call goes through `AiGateway` (`src/ai`). It takes a slot from
 `AiLimiter`, a Redis-based limit shared by all workers: at most
 `AI_MAX_CONCURRENCY` calls in flight (default 5) and `AI_MAX_PER_MINUTE` started
 per minute (default 60). Slots are leases, so a dead worker's slot frees itself.
-A call is cut off after `AI_TIMEOUT_MS` (default 120 s). On a 429 the gateway
-pauses every worker for the provider's retry delay. Until the real provider is
-connected, Sharp stand-ins arrange the inputs into the result; prompts will live
-in the gateway. Development converts new results to grayscale; set
-`CATALOG_GRAYSCALE=false` to disable it.
+A call is aborted after `AI_TIMEOUT_MS` (default 300 s). On a 429 the gateway
+pauses every worker for the provider's retry delay.
+
+`AI_PROVIDER` picks the provider. `stand-in` (default) arranges the inputs with
+Sharp, free; development converts its results to grayscale (`CATALOG_GRAYSCALE=false`
+disables it). `openai` sends step 1 (catalog) to OpenAI's `POST /images/edits`
+(`src/ai/openai-images.client.ts`, plain `fetch`, no SDK retries) with the versioned
+prompt in `src/ai/prompts.ts`; step 2 still uses the stand-in. Settings:
+`OPENAI_API_KEY`, `OPENAI_BASE_URL` (a relay outside Iran, which the API refuses),
+`OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY`, `OPENAI_IMAGE_SIZE`,
+`OPENAI_IMAGE_MODERATION`. Research and limits: `docs/openai-image-api.fa.md`.
+
+**Every call is recorded** in `ai_calls` (`AiCallLog`), succeeded or not: the
+reference (`catalog_item`/`generation` + ID, attempt, deferral), provider, model,
+prompt version, every parameter and the full prompt, HTTP status, error type/code/
+message, OpenAI's `x-request-id`, limiter wait, start/finish/duration, OpenAI's
+processing time, input/output bytes, tokens (input text/image/cached, output
+image/text, total), the estimated `cost_usd` with the `price` it used
+(`src/ai/openai-pricing.ts`, from secondary sources: verify), the whole response
+body without the base64 image, and the rate-limit headers. A failed insert never
+fails the job; it logs the whole record instead. The admin reads it at
+`GET /admin/ai-calls` (filters: `referenceType`, `referenceId`, `status`,
+`provider`, `model`, `from`, `to`) and `GET /admin/ai-calls/summary` (cost, tokens,
+average/p95/max duration, by status and by model); `GET /admin/catalog-items` adds
+`aiCalls`, `aiCostUsd` and `aiDurationMs` per item.
 
 ### Failure handling
 
@@ -259,6 +279,10 @@ and then acknowledged. The worker never drops a message.
 | Situation                                    | Behavior                                                                                                                                                                                                                                                         |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Missing input, undecodable photo or AI error | The row is `failed` at once (no retries), `failure_reason` keeps why, and its credits are refunded in the same transaction                                                                                                                                       |
+| Photos refused by OpenAI (`moderation_blocked`) or another 4xx | Fails and refunds the row like an AI error; `ai_calls` keeps the provider's answer |
+| OpenAI 5xx, no answer, bad key (401/403/404) or out of credit (429 `insufficient_quota`) | Defers the job like an outage, never refunds it early; a key or credit problem also pauses every worker for 5 minutes and logs an error |
+| Result uploaded, but the outcome was not recorded | The next delivery finds the stored result and completes the row without calling (and paying) the AI again |
+| Result generated, but MinIO refuses the upload | The upload is retried in place (1 s, 3 s, 9 s) before the job is deferred, so a paid image is rarely generated twice |
 | AI timeout (`AI_TIMEOUT_MS`)                 | Fails the row like an AI error, so an input the AI cannot handle never loops                                                                                                                                                                                     |
 | Not finished within `JOB_MAX_WAIT_MINUTES`   | The reconciler fails the row (default 60 minutes after the request) and refunds it, whatever the cause. A result that still arrives later is discarded                                                                                                           |
 | AI busy (no slot within a minute) or 429     | Defers the same attempt like a storage outage. A 429 also pauses every worker for the provider's retry delay                                                                                                                                                     |

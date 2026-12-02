@@ -28,7 +28,12 @@ export class CatalogProcessor {
       ? await produceImage(this.storage, {
           inputKeys: photos.map(({ originalKey }) => originalKey),
           resultKey: `catalog/${item.id}/result.webp`,
-          generate: (inputs) => this.ai.prepareGarment(message, inputs),
+          generate: (inputs) =>
+            this.ai.prepareGarment(
+              message,
+              photos.map(({ view }, index) => ({ view, image: inputs[index] })),
+              item.audience,
+            ),
         })
       : ({ result: "failed", reason: "the item has no photos" } as const);
 

@@ -9,6 +9,7 @@ import { pageWindow, paginated } from "../../common/helpers/paginated";
 import { validateImage } from "../../common/helpers/validate-image";
 import { CatalogImage } from "../../entities/catalog-image.entity";
 import { CatalogItem } from "../../entities/catalog-item.entity";
+import { AiUsageService } from "../ai-usage/ai-usage.service";
 import { AdminListCatalogDto } from "./dto/admin-list-catalog.dto";
 import { StorageObject, StorageService } from "../../services/storage/storage.service";
 import {
@@ -31,6 +32,7 @@ export class CatalogService {
     private readonly db: DataSource,
     @InjectRepository(CatalogItem) private readonly items: Repository<CatalogItem>,
     private readonly storage: StorageService,
+    private readonly aiUsage: AiUsageService,
   ) {}
 
   /**
@@ -109,12 +111,23 @@ export class CatalogService {
       order: { createdAt: "DESC", id: "DESC" },
       ...pageWindow(pagination),
     });
+    const ai = await this.aiUsage.totalsFor(
+      catalogJobs.referenceType,
+      items.map(({ id }) => id),
+    );
     const data = await Promise.all(
-      items.map(async (item) => ({
-        ...(await this.toResponse(item)),
-        ownerId: item.ownerId,
-        ownerPhone: item.owner?.phone ?? null,
-      })),
+      items.map(async (item) => {
+        const totals = ai.get(item.id);
+        return {
+          ...(await this.toResponse(item)),
+          ownerId: item.ownerId,
+          ownerPhone: item.owner?.phone ?? null,
+          // Every AI call for this item (details: GET /admin/ai-calls?referenceId=).
+          aiCalls: totals?.calls ?? 0,
+          aiCostUsd: totals?.costUsd ?? 0,
+          aiDurationMs: totals?.durationMs ?? 0,
+        };
+      }),
     );
     return paginated(data, total, pagination);
   }

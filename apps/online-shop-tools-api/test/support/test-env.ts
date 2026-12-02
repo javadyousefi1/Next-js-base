@@ -3,9 +3,15 @@ import { Readable } from "node:stream";
 import sharp = require("sharp");
 import { DataSource } from "typeorm";
 
+import { AiCallRecord } from "../../src/ai/ai-call-log.service";
 import { AiGateway } from "../../src/ai/ai-gateway.service";
+import { OpenAiImages } from "../../src/ai/openai-images.client";
 import { databaseConfig } from "../../src/config/database.config";
 import { ENTITIES } from "../../src/entities";
+import { uploadRetry } from "../../src/jobs/produce-image";
+
+// Upload retries wait 13 s in production; tests must not.
+uploadRetry.delaysMs = [0, 0];
 
 /** Database tests truncate tables, so they refuse anything but a *_test database. */
 export const testDatabase = process.env.TEST_DB_NAME;
@@ -44,14 +50,29 @@ export function testConfig(overrides: Record<string, unknown> = {}) {
   } as never;
 }
 
+/** Collects the ai_calls records a gateway writes, instead of saving them. */
+export class FakeAiCallLog {
+  records: AiCallRecord[] = [];
+  async record(call: AiCallRecord) {
+    this.records.push(call);
+  }
+}
+
 /** The real AI gateway (Sharp stand-ins) with a limiter that never blocks. */
-export function testAi(config = testConfig()): AiGateway {
+export function testAi(config = testConfig(), log = new FakeAiCallLog()): AiGateway {
   const openLimiter = {
     acquire: async () => "token",
     release: async () => {},
     pause: async () => {},
   };
-  return new AiGateway(openLimiter as never, config);
+  return new AiGateway(openLimiter as never, config, log as never, unusedOpenAi());
+}
+
+/** An OpenAI client for gateways that must not call it. */
+export function unusedOpenAi(): OpenAiImages {
+  return new OpenAiImages({ apiKey: "", baseUrl: "http://openai.invalid" }, () => {
+    throw new Error("OpenAI must not be called in this test");
+  });
 }
 
 /** In-memory stand-in for MinIO. `mode` simulates outages. */
@@ -62,6 +83,10 @@ export class FakeStorage {
   async download(key: string) {
     const object = await this.downloadBuffer(key);
     return { stream: Readable.from([object]), size: object.length, type: "image/png" };
+  }
+  async exists(key: string) {
+    if (this.mode === "down") throw new Error("connect ECONNREFUSED");
+    return this.objects.has(key);
   }
   async downloadBuffer(key: string) {
     if (this.mode === "down") throw new Error("connect ECONNREFUSED");

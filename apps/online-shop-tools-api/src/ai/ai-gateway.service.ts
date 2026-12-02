@@ -2,15 +2,36 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import sharp = require("sharp");
 
+import { MAX_IMAGE_PIXELS } from "../common/helpers/validate-image";
+import { AiProvider, OpenAiQuality } from "../config/configuration";
+import { CatalogAudience, CatalogView } from "../modules/catalog/catalog.types";
+import { AiRateLimitedError, AiTimeoutError, classifyAiFailure } from "./ai-call-failure";
+import { AiCallLog, AiCallRecord } from "./ai-call-log.service";
 import { AiLimiter, AiUnavailableError } from "./ai-limiter.service";
+import {
+  EditImage,
+  ImageEditRequest,
+  ImageUsage,
+  OpenAiError,
+  OpenAiImages,
+} from "./openai-images.client";
+import { billedTokens, estimateCostUsd, priceFor } from "./openai-pricing";
+import { CATALOG_PROMPT_VERSION, catalogPrompt } from "./prompts";
 import { generateLookStandIn, prepareGarmentStandIn } from "./stand-in-image-ai";
 
-/** Identifies one job run, for logs and test faults. */
+/** Identifies one job run, for logs, the ai_calls record and test faults. */
 export interface AiTask {
   id: string;
   attempt: number;
   deferral: number;
+}
+
+/** One catalog photo and which side of the garment it shows. */
+export interface GarmentPhoto {
+  view: CatalogView;
+  image: Buffer;
 }
 
 /** Everything step 2 sends to the AI. */
@@ -23,26 +44,41 @@ export interface LookInputs {
   background: Buffer;
 }
 
-/** The provider asked us to slow down (HTTP 429). */
-class AiRateLimitedError extends Error {
-  constructor(readonly retryAfterSeconds: number) {
-    super(`AI provider rate limited, retry after ${retryAfterSeconds}s`);
-  }
+interface OpenAiSettings {
+  model: string;
+  quality: OpenAiQuality;
+  size: string;
+  moderation: "auto" | "low";
 }
+
+/** What a call is, decided before it is made, so even a failed call is recorded in full. */
+type PreparedCall = Pick<
+  AiCallRecord,
+  "provider" | "operation" | "model" | "promptVersion" | "request" | "inputImages" | "inputBytes"
+> & { referenceType: string };
+
+/** What a successful call adds to its record. */
+type SuccessDetails = Partial<AiCallRecord> & { image: Buffer };
+
+/** Inputs larger than this (longest side, px) are scaled down: fewer input tokens, same detail. */
+const MAX_INPUT_EDGE = 1536;
 
 /**
  * The single door to the AI image provider. Every call takes a slot from the
- * shared limiter, is cut off after AI_TIMEOUT_MS, and releases its slot. On a 429
- * every worker pauses together. Errors mean:
- * - AiUnavailableError: no capacity, limiter down or rate limited → defer the job;
- * - anything else (including a timeout): this job's inputs or generation failed → retry it.
+ * shared limiter, is aborted after AI_TIMEOUT_MS, releases its slot, and is
+ * recorded in ai_calls (success or failure: tokens, cost, time, headers, errors).
+ * Errors mean:
+ * - AiUnavailableError: no capacity, limiter down, rate limit, provider or account
+ *   problem → defer the job (429 and account problems also pause every worker);
+ * - anything else (a timeout, refused photos): this row failed → fail and refund it.
  *
- * Until the real provider is connected, Sharp stand-ins produce the images. The
- * prompts will live here too.
+ * Step 1 (catalog) uses OpenAI when AI_PROVIDER=openai; step 2 still uses the stand-in.
  */
 @Injectable()
 export class AiGateway {
   private readonly logger = new Logger(AiGateway.name);
+  private readonly provider: AiProvider;
+  private readonly openAiSettings: OpenAiSettings;
   private readonly timeoutMs: number;
   private readonly grayscale: boolean;
   private readonly fake: { latencyMs: number; injectFaults: boolean };
@@ -50,34 +86,156 @@ export class AiGateway {
   constructor(
     private readonly limiter: AiLimiter,
     config: ConfigService,
+    private readonly log: AiCallLog,
+    private readonly openai: OpenAiImages,
   ) {
-    this.timeoutMs = config.getOrThrow<{ timeoutMs: number }>("ai").timeoutMs;
+    const ai = config.getOrThrow<{
+      provider?: AiProvider;
+      openai?: OpenAiSettings;
+      timeoutMs: number;
+    }>("ai");
+    this.provider = ai.provider ?? "stand-in";
+    this.openAiSettings = ai.openai ?? {
+      model: "gpt-image-2.6-flare",
+      quality: "medium",
+      size: "1024x1536",
+      moderation: "auto",
+    };
+    this.timeoutMs = ai.timeoutMs;
     this.grayscale = config.get<boolean>("catalogGrayscale") ?? false;
     this.fake = config.getOrThrow("fakeAi");
   }
 
-  /** Step 1: clean and arrange a catalog item's photos (front, back, worn) into one garment image. */
-  prepareGarment(task: AiTask, photos: Buffer[]): Promise<Buffer> {
-    return this.call(task, () => prepareGarmentStandIn(photos, this.grayscale));
+  /** Step 1: one clean front product photo of a catalog item, from its photos (front, back, worn). */
+  async prepareGarment(
+    task: AiTask,
+    photos: GarmentPhoto[],
+    audience: CatalogAudience,
+  ): Promise<Buffer> {
+    if (this.provider !== "openai") {
+      const images = photos.map(({ image }) => image);
+      return this.run(task, standInCall("catalog_item", "catalog.prepare", images), async () => ({
+        image: await prepareGarmentStandIn(images, this.grayscale),
+      }));
+    }
+
+    const images = await Promise.all(photos.map(({ view, image }) => toEditImage(view, image)));
+    const request: ImageEditRequest = {
+      model: this.openAiSettings.model,
+      prompt: catalogPrompt(
+        photos.map(({ view }) => view),
+        audience,
+      ),
+      images,
+      quality: this.openAiSettings.quality,
+      size: this.openAiSettings.size,
+      output_format: "webp",
+      moderation: this.openAiSettings.moderation,
+      n: 1,
+    };
+    const call: PreparedCall = {
+      referenceType: "catalog_item",
+      provider: "openai",
+      operation: "images.edit",
+      model: request.model,
+      promptVersion: CATALOG_PROMPT_VERSION,
+      request: {
+        ...request,
+        images: images.map(({ name, type, data }) => ({ name, type, bytes: data.length })),
+      },
+      inputImages: images.length,
+      inputBytes: images.reduce((sum, { data }) => sum + data.length, 0),
+    };
+    return this.run(task, call, async (signal) => {
+      const result = await this.openai.edit(request, signal);
+      const image = await asWebp(result.image).catch((error: unknown) => {
+        // Paid for, but unusable: keep the request ID, headers and usage in the record.
+        throw new OpenAiError(`OpenAI returned an undecodable image: ${String(error)}`, {
+          httpStatus: result.httpStatus,
+          type: "invalid_response",
+          code: null,
+          param: null,
+          requestId: result.requestId,
+          processingMs: result.processingMs,
+          retryAfterSeconds: null,
+          headers: result.headers,
+          body: result.body,
+        });
+      });
+      return {
+        image,
+        httpStatus: result.httpStatus,
+        requestId: result.requestId,
+        providerProcessingMs: result.processingMs,
+        responseHeaders: result.headers,
+        response: result.body,
+        outputBytes: image.length,
+        ...usageColumns(request.model, result.body.usage),
+      };
+    });
   }
 
-  /** Step 2: the model wearing the garment, in the pose, on the background. */
+  /** Step 2: the model wearing the garment, in the pose, on the background. Stand-in only for now. */
   generateLook(task: AiTask, inputs: LookInputs): Promise<Buffer> {
-    return this.call(task, () => generateLookStandIn(inputs, this.grayscale));
+    const images = [inputs.garment, ...inputs.model, inputs.pose, inputs.background];
+    return this.run(task, standInCall("generation", "generation.look", images), async () => ({
+      image: await generateLookStandIn(inputs, this.grayscale),
+    }));
   }
 
-  private async call(task: AiTask, work: () => Promise<Buffer>): Promise<Buffer> {
+  private async run(
+    task: AiTask,
+    call: PreparedCall,
+    work: (signal: AbortSignal) => Promise<SuccessDetails>,
+  ): Promise<Buffer> {
+    const waitStart = Date.now();
     const token = await this.limiter.acquire();
+    const limiterWaitMs = Date.now() - waitStart;
+    const startedAt = new Date();
+    const timing = () => {
+      const finishedAt = new Date();
+      return {
+        limiterWaitMs,
+        startedAt,
+        finishedAt,
+        durationMs: finishedAt.getTime() - startedAt.getTime(),
+      };
+    };
+    const { referenceType, ...callColumns } = call;
+    const record = {
+      ...emptyRecord(),
+      ...callColumns,
+      referenceType,
+      referenceId: task.id,
+      attempt: task.attempt,
+      deferral: task.deferral,
+    };
+
     try {
-      await this.simulateProvider(task);
-      return await withTimeout(work(), this.timeoutMs);
+      const { image, ...details } = await withTimeout(this.timeoutMs, async (signal) => {
+        await this.simulateProvider(task);
+        return work(signal);
+      });
+      const done = { ...record, ...details, ...timing(), status: "succeeded" as const };
+      this.logger.log(
+        `${referenceType} ${task.id}: ${call.provider} ${call.model ?? ""} in ${done.durationMs} ms` +
+          (done.totalTokens === null ? "" : `, ${done.totalTokens} tokens`) +
+          (done.costUsd === null ? "" : `, ~$${done.costUsd}`),
+      );
+      await this.log.record(done);
+      return image;
     } catch (error) {
-      if (error instanceof AiRateLimitedError) {
-        this.logger.warn(`AI rate limited, pausing all workers for ${error.retryAfterSeconds}s`);
-        await this.limiter.pause(error.retryAfterSeconds);
-        throw new AiUnavailableError(error.message);
+      const failure = classifyAiFailure(error);
+      const { defer, pauseSeconds, reason, ...columns } = failure;
+      await this.log.record({ ...record, ...columns, ...timing() });
+      if (pauseSeconds) {
+        this.logger.warn(`AI ${failure.status}: pausing all workers for ${pauseSeconds}s`);
+        await this.limiter.pause(pauseSeconds);
       }
-      throw error;
+      if (failure.status === "auth_error" || failure.status === "quota_exceeded") {
+        this.logger.error(`AI account problem (${failure.status}): ${failure.errorMessage}`);
+      }
+      throw defer ? new AiUnavailableError(reason) : new Error(reason);
     } finally {
       await this.limiter.release(token);
     }
@@ -109,10 +267,96 @@ export function simulatedFault({ id, attempt, deferral }: AiTask): string | unde
   return undefined;
 }
 
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+/** The token and cost columns of a record, from the API's `usage`. */
+export function usageColumns(model: string, usage: ImageUsage | undefined) {
+  if (!usage) {
+    return { price: priceFor(model) };
+  }
+  const billed = billedTokens(usage);
+  return {
+    inputTokens: usage.input_tokens,
+    inputTextTokens: billed.textInput,
+    inputImageTokens: billed.imageInput,
+    inputCachedTokens: billed.cachedInput,
+    outputTokens: usage.output_tokens,
+    outputImageTokens: billed.imageOutput,
+    outputTextTokens: billed.textOutput,
+    totalTokens: usage.total_tokens,
+    costUsd: estimateCostUsd(model, usage),
+    price: priceFor(model),
+  };
+}
+
+function standInCall(referenceType: string, operation: string, images: Buffer[]): PreparedCall {
+  return {
+    referenceType,
+    provider: "stand-in",
+    operation,
+    model: null,
+    promptVersion: null,
+    request: { images: images.map((image) => ({ bytes: image.length })) },
+    inputImages: images.length,
+    inputBytes: images.reduce((sum, image) => sum + image.length, 0),
+  };
+}
+
+/** Every optional column empty, so a record always has all of them. */
+function emptyRecord() {
+  return {
+    httpStatus: null,
+    errorType: null,
+    errorCode: null,
+    errorMessage: null,
+    requestId: null,
+    providerProcessingMs: null,
+    outputBytes: null,
+    inputTokens: null,
+    inputTextTokens: null,
+    inputImageTokens: null,
+    inputCachedTokens: null,
+    outputTokens: null,
+    outputImageTokens: null,
+    outputTextTokens: null,
+    totalTokens: null,
+    costUsd: null,
+    price: null,
+    response: null,
+    responseHeaders: null,
+  };
+}
+
+/** Upright (EXIF), at most MAX_INPUT_EDGE px, JPEG: a format the API accepts, with fewer tokens. */
+async function toEditImage(view: CatalogView, image: Buffer): Promise<EditImage> {
+  const data = await sharp(image, { failOn: "warning", limitInputPixels: MAX_IMAGE_PIXELS })
+    .rotate()
+    .resize({
+      width: MAX_INPUT_EDGE,
+      height: MAX_INPUT_EDGE,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .flatten({ background: "#ffffff" })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  return { name: `${view}.jpg`, type: "image/jpeg", data };
+}
+
+/** Results are stored as WebP. Also proves the bytes are an image. */
+async function asWebp(image: Buffer): Promise<Buffer> {
+  const { format } = await sharp(image, { limitInputPixels: MAX_IMAGE_PIXELS }).metadata();
+  return format === "webp" ? image : sharp(image).webp({ quality: 90 }).toBuffer();
+}
+
+/** Runs `work` with a signal that aborts after `ms`; rejects with AiTimeoutError then. */
+function withTimeout<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`AI call timed out after ${ms} ms`)), ms);
+    timer = setTimeout(() => {
+      const error = new AiTimeoutError(ms);
+      controller.abort(error);
+      reject(error);
+    }, ms);
   });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+  return Promise.race([work(controller.signal), timeout]).finally(() => clearTimeout(timer));
 }

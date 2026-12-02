@@ -76,6 +76,18 @@ export class StorageService implements OnModuleInit {
     };
   }
 
+  /** True when the object exists, false when storage says it does not; throws on an outage. */
+  async exists(key: string): Promise<boolean> {
+    await this.ensureReady();
+    try {
+      await this.client.statObject(this.bucket, key);
+      return true;
+    } catch (error) {
+      if (isMissingObject(error)) return false;
+      throw error;
+    }
+  }
+
   /** Downloads a whole object into memory. */
   async downloadBuffer(key: string): Promise<Buffer> {
     const { stream } = await this.download(key);
