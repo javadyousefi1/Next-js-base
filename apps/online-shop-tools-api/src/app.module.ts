@@ -7,6 +7,7 @@ import { AuthModule } from "./modules/auth/auth.module";
 import { BackgroundModule } from "./modules/background/background.module";
 import { CatalogWorkerModule } from "./modules/catalog/catalog-worker.module";
 import { CatalogModule } from "./modules/catalog/catalog.module";
+import { ColorModule } from "./modules/color/color.module";
 import { GenerationWorkerModule } from "./modules/generation/generation-worker.module";
 import { GenerationModule } from "./modules/generation/generation.module";
 import { HealthModule } from "./modules/health/health.module";
@@ -31,6 +32,7 @@ export class AppModule {
         StorageModule,
         AuthModule,
         CatalogModule,
+        ColorModule,
         GenerationModule,
         UserModule,
         HealthModule.register({ withWorker }),

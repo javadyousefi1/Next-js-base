@@ -2,6 +2,7 @@ import { AiCall } from "./ai-call.entity";
 import { Background } from "./background.entity";
 import { CatalogImage } from "./catalog-image.entity";
 import { CatalogItem } from "./catalog-item.entity";
+import { Color } from "./color.entity";
 import { CreditPackage } from "./credit-package.entity";
 import { CreditPayment } from "./credit-payment.entity";
 import { Generation } from "./generation.entity";
@@ -29,4 +30,5 @@ export const ENTITIES = [
   CreditPayment,
   Setting,
   AiCall,
+  Color,
 ];

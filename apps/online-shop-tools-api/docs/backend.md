@@ -259,11 +259,20 @@ size belongs to each prompt's layout: `CATALOG_SHEET_SIZE`).
 
 **Step 1's output** is one reference sheet (1536x1024): the item from the front and
 the back (ghost mannequin) and worn by a faceless figure in plain other clothes, on
-white. The prompt is built from the item's `audience`, `garmentType` and `material`
+white. The prompt is built from the item's `audience`, `garmentType`, `material` and `color`
 (`src/modules/catalog/garment.ts`: fixed lists, each entry with the English words the
 prompt uses; clothing only — top, outerwear, bottom, full body). It names the item and
 tells the model to ignore any other clothes the people in the photos wear. Research and limits: `docs/openai-image-api.fa.md`.
-The prompt (`catalog-v3`) asks for each panel to be exactly one third of the width with
+**Colors** are a table (`colors`, seeded by the CreateColors migration with ~45 clothing
+colors: key, Persian name, English prompt words, hex, family, order, `active`), not a
+code list, so they can grow without a deploy. `GET /api/colors` lists the active ones;
+`POST /api/catalog` requires `color` (a key; an unknown or inactive one is a 400) and the
+item responses return `color: { key, name, hex, family }`. The prompt asks the model to
+match the color's shade (its hex) whatever the light in the photos; `multicolor` (no hex)
+keeps the photos' colors. A color is never deleted (items reference it): set `active`
+false. Since `catalog-v4` the prompt also forbids invented text (unreadable logos become
+an unreadable mark) and accessories on the worn figure.
+The prompt (since `catalog-v3`) asks for each panel to be exactly one third of the width with
 white gaps between them; the worker then cuts the sheet into its three panels
 (`src/modules/catalog/catalog-sheet.ts`: the middle of the white gap nearest 1/3 and
 2/3, or exact thirds with a warning log when a gap is missing) and stores them at

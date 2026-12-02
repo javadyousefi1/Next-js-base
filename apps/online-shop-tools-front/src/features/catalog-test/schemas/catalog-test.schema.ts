@@ -5,17 +5,20 @@ import {
   type CatalogItem,
 } from "@/features/catalog-items/schemas/catalog-item.schema";
 import { GARMENT_MATERIALS, GARMENT_TYPE_KEYS } from "@/features/catalog-items/schemas/garment";
+import type { Color } from "@/features/colors/colors.api";
 
 export const CATALOG_VIEWS = ["front", "back", "worn"] as const;
 export type CatalogView = (typeof CATALOG_VIEWS)[number];
 export type CatalogAudience = CatalogItem["audience"];
 
-/** The test form: audience, garment type and material, and at least one of the three photos. */
+/** The test form: audience, garment type, material and color, and at least one of the three photos. */
 export const catalogTestInputSchema = z
   .object({
     audience: catalogAudienceSchema,
     garmentType: z.enum(GARMENT_TYPE_KEYS, { error: "garmentTypeRequired" }),
     material: z.enum(GARMENT_MATERIALS, { error: "materialRequired" }),
+    /** A key from the backend's color list. */
+    color: z.string({ error: "colorRequired" }),
     front: z.instanceof(File).nullable(),
     back: z.instanceof(File).nullable(),
     worn: z.instanceof(File).nullable(),
@@ -34,6 +37,7 @@ export type CatalogTestItem = {
   audience: CatalogAudience;
   garmentType: CatalogItem["garmentType"];
   material: CatalogItem["material"];
+  color: Color | null;
   status: CatalogItem["status"];
   resultUrl: string | null;
   failureReason: string | null;

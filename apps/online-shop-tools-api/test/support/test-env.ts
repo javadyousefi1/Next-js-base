@@ -6,6 +6,7 @@ import { DataSource } from "typeorm";
 import { AiCallRecord } from "../../src/ai/ai-call-log.service";
 import { AiGateway } from "../../src/ai/ai-gateway.service";
 import { OpenAiImages } from "../../src/ai/openai-images.client";
+import { PromptGarment } from "../../src/ai/prompts";
 import { databaseConfig } from "../../src/config/database.config";
 import { ENTITIES } from "../../src/entities";
 import { uploadRetry } from "../../src/jobs/produce-image";
@@ -111,7 +112,12 @@ export class FakeStorage {
 /** A small solid PNG. */
 /** A catalog item's garment fields: a teddy hoodie unless a test needs another audience. */
 export function testGarment(audience = CatalogAudience.Women): CatalogGarment {
-  return { audience, garmentType: "hoodie", material: "teddy" };
+  return { audience, garmentType: "hoodie", material: "teddy", color: "charcoal" };
+}
+
+/** The same item as the prompt sees it: its color resolved from the seeded table. */
+export function testPromptGarment(audience = CatalogAudience.Women): PromptGarment {
+  return { ...testGarment(audience), color: { prompt: "charcoal grey", hex: "#3C3C3E" } };
 }
 
 export function testPng(width = 64, height = 32, background = "red"): Promise<Buffer> {

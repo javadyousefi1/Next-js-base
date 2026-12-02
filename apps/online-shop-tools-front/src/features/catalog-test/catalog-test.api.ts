@@ -6,6 +6,7 @@ import {
   jobStatusSchema,
 } from "@/features/catalog-items/schemas/catalog-item.schema";
 import { garmentMaterialSchema, garmentTypeSchema } from "@/features/catalog-items/schemas/garment";
+import { colorSchema } from "@/features/colors/colors.api";
 import { envelope } from "@/lib/backend-envelope";
 import { bffClient } from "@/lib/http/client";
 import { useApiMutation, useApiQuery } from "@/lib/query/api-hooks";
@@ -23,12 +24,19 @@ import {
 export const CATALOG_TEST_ENDPOINT = "/admin/catalog-items/test";
 export const ADMIN_CATALOG_ITEM_ENDPOINT = (id: string) => `/admin/catalog-items/${id}`;
 
-function toUploadForm({ audience, garmentType, material, ...photos }: CatalogTestInput): FormData {
+function toUploadForm({
+  audience,
+  garmentType,
+  material,
+  color,
+  ...photos
+}: CatalogTestInput): FormData {
   const form = new FormData();
   form.append("endpoint", CATALOG_TEST_ENDPOINT);
   form.append("audience", audience);
   form.append("garmentType", garmentType);
   form.append("material", material);
+  form.append("color", color);
   for (const view of CATALOG_VIEWS) {
     const file = photos[view];
     if (file) form.append(view, file, file.name);
@@ -44,6 +52,7 @@ const backendItemSchema = z
     audience: catalogAudienceSchema,
     garmentType: garmentTypeSchema,
     material: garmentMaterialSchema,
+    color: colorSchema.nullable(),
     status: jobStatusSchema,
     resultUrl: z.string().nullable(),
     failureReason: z.string().nullable(),

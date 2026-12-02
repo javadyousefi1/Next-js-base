@@ -18,7 +18,7 @@ import {
   FakeAiCallLog,
   FakeStorage,
   testConfig,
-  testGarment,
+  testPromptGarment,
   testPng,
   unusedOpenAi,
 } from "./support/test-env";
@@ -245,9 +245,9 @@ describe("AI gateway", () => {
   it("holds a limiter slot for every call and releases it, even when the call fails", async () => {
     const { ai, calls, log } = gateway();
     const photo = await testPng();
-    await ai.prepareGarment(task("4abc"), [front(photo)], testGarment(CatalogAudience.Women));
+    await ai.prepareGarment(task("4abc"), [front(photo)], testPromptGarment(CatalogAudience.Women));
     await assert.rejects(
-      ai.prepareGarment(task("0abc"), [front(photo)], testGarment(CatalogAudience.Women)),
+      ai.prepareGarment(task("0abc"), [front(photo)], testPromptGarment(CatalogAudience.Women)),
       /Injected fault/,
     );
     assert.deepEqual(calls, ["acquire", "release", "acquire", "release"]);
@@ -264,7 +264,11 @@ describe("AI gateway", () => {
   it("turns a 429 into a shared pause and a deferral", async () => {
     const { ai, calls } = gateway();
     await assert.rejects(
-      ai.prepareGarment(task("3abc"), [front(await testPng())], testGarment(CatalogAudience.Women)),
+      ai.prepareGarment(
+        task("3abc"),
+        [front(await testPng())],
+        testPromptGarment(CatalogAudience.Women),
+      ),
       AiUnavailableError,
     );
     assert.deepEqual(calls, ["acquire", "pause 5s", "release"]);
@@ -280,7 +284,7 @@ describe("AI gateway", () => {
       ai.prepareGarment(
         task("4abc"),
         [front(big), front(big), front(big)],
-        testGarment(CatalogAudience.Women),
+        testPromptGarment(CatalogAudience.Women),
       ),
       /timed out/,
     );

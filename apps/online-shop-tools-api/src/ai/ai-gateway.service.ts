@@ -7,7 +7,6 @@ import sharp = require("sharp");
 import { MAX_IMAGE_PIXELS } from "../common/helpers/validate-image";
 import { AiProvider, OpenAiQuality } from "../config/configuration";
 import { CatalogView } from "../modules/catalog/catalog.types";
-import { CatalogGarment } from "../modules/catalog/garment";
 import { AiRateLimitedError, AiTimeoutError, classifyAiFailure } from "./ai-call-failure";
 import { AiCallLog, AiCallRecord } from "./ai-call-log.service";
 import { AiLimiter, AiUnavailableError } from "./ai-limiter.service";
@@ -19,7 +18,12 @@ import {
   OpenAiImages,
 } from "./openai-images.client";
 import { billedTokens, estimateCostUsd, priceFor } from "./openai-pricing";
-import { CATALOG_PROMPT_VERSION, CATALOG_SHEET_SIZE, catalogPrompt } from "./prompts";
+import {
+  CATALOG_PROMPT_VERSION,
+  CATALOG_SHEET_SIZE,
+  catalogPrompt,
+  PromptGarment,
+} from "./prompts";
 import { generateLookStandIn, prepareGarmentStandIn } from "./stand-in-image-ai";
 
 /** Identifies one job run, for logs, the ai_calls record and test faults. */
@@ -108,7 +112,7 @@ export class AiGateway {
   async prepareGarment(
     task: AiTask,
     photos: GarmentPhoto[],
-    garment: CatalogGarment,
+    garment: PromptGarment,
   ): Promise<Buffer> {
     if (!this.openAiSettings) {
       const images = photos.map(({ image }) => image);

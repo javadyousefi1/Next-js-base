@@ -134,6 +134,9 @@ MinIO URL (5 minutes), not a private-image path — never route it through `/api
 - Garment types and materials: `features/catalog-items/schemas/garment.ts` mirrors the backend's
   fixed lists (`src/modules/catalog/garment.ts`) — add a key in both, plus its label in
   `messages/fa.json` → `Garment`. A key the panel does not know yet reads as `null` (`.catch`).
+- Colors are NOT a code list: the backend's `colors` table, read through `features/colors`
+  (`GET /api/colors`, `useColorsQuery`; name and hex come from the backend, no labels in
+  `messages`). The test form's color select shows a swatch per option (`OptionSelect`'s `swatch`).
 
 ## Dashboard
 

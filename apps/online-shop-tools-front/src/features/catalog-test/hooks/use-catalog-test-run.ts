@@ -67,6 +67,7 @@ export function useCatalogTestRun() {
       ? [
           tGarment(`types.${data.garmentType}`),
           data.material && tGarment(`materials.${data.material}`),
+          data.color?.name,
         ]
           .filter(Boolean)
           .join(" · ")

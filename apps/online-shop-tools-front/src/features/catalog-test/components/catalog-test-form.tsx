@@ -14,7 +14,7 @@ import { OptionSelect } from "./option-select";
 const IMAGE_ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
-/** Audience, garment type and material, and up to three photos → a free test item processed by the real worker and AI. */
+/** Audience, garment type, material and color, and up to three photos → a free test item processed by the real worker and AI. */
 export function CatalogTestForm() {
   const t = useTranslations("CatalogTest");
   const form = useCatalogTestForm();
@@ -24,7 +24,7 @@ export function CatalogTestForm() {
       <CardContent>
         <form onSubmit={form.onSubmit} noValidate className="flex flex-col gap-4">
           <FieldGroup>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <OptionSelect
                 id="catalog-test-audience"
                 label={t("form.audience")}
@@ -57,6 +57,15 @@ export function CatalogTestForm() {
                 value={form.garment.material}
                 onChange={form.garment.setMaterial}
                 error={form.errors.material}
+              />
+              <OptionSelect
+                id="catalog-test-color"
+                label={t("form.color")}
+                placeholder={t("form.colorPlaceholder")}
+                options={form.colors}
+                value={form.color}
+                onChange={form.setColor}
+                error={form.errors.color ?? form.colorsError ?? undefined}
               />
             </div>
             <div className="grid gap-4 md:grid-cols-3">

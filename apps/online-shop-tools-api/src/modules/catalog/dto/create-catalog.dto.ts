@@ -1,5 +1,5 @@
 import { FileFieldsInterceptor } from "@nestjs/platform-express";
-import { IsEnum, IsIn } from "class-validator";
+import { IsEnum, IsIn, Matches } from "class-validator";
 
 import { imageUploadLimits } from "../../../common/helpers/validate-image";
 import { CATALOG_VIEWS, CatalogAudience } from "../catalog.types";
@@ -21,17 +21,22 @@ export class CreateCatalogDto implements CatalogGarment {
 
   @IsIn(GARMENT_MATERIAL_KEYS)
   material: GarmentMaterial;
+
+  /** A key from `GET /api/colors` (checked against the table on create). */
+  @Matches(/^[a-z_]{1,30}$/)
+  color: string;
 }
 
 /** Swagger: the multipart body of `POST /api/catalog` and `POST /admin/catalog-items/test`. */
 export const CREATE_CATALOG_BODY = {
   schema: {
     type: "object",
-    required: ["audience", "garmentType", "material"] satisfies (keyof CreateCatalogDto)[],
+    required: ["audience", "garmentType", "material", "color"] satisfies (keyof CreateCatalogDto)[],
     properties: {
       audience: { type: "string", enum: Object.values(CatalogAudience) },
       garmentType: { type: "string", enum: GARMENT_TYPE_KEYS },
       material: { type: "string", enum: GARMENT_MATERIAL_KEYS },
+      color: { type: "string", example: "charcoal", description: "A key from GET /api/colors" },
       ...Object.fromEntries(
         CATALOG_VIEWS.map((view) => [view, { type: "string", format: "binary" }]),
       ),

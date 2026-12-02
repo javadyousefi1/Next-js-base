@@ -78,6 +78,8 @@ export interface CatalogGarment {
   audience: CatalogAudience;
   garmentType: GarmentType;
   material: GarmentMaterial;
+  /** A key of the `colors` table. */
+  color: string;
 }
 
 export function garmentCategory(type: GarmentType): GarmentCategory {

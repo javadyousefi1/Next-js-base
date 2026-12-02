@@ -8,12 +8,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
+import { cn } from "@repo/ui/lib/utils";
 
 type OptionSelectProps<T extends string> = {
   id: string;
   label: string;
   placeholder?: string;
-  options: { value: T; label: string }[];
+  /** `swatch`: a color dot before the label (a hex, or null for multicolor). */
+  options: { value: T; label: string; swatch?: string | null }[];
   value: T | null;
   onChange: (value: T) => void;
   error?: string;
@@ -44,6 +46,17 @@ export function OptionSelect<T extends string>({
         <SelectContent>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
+              {option.swatch !== undefined && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-3.5 shrink-0 rounded-full border",
+                    option.swatch === null &&
+                      "bg-[conic-gradient(red,orange,yellow,green,blue,purple,red)]",
+                  )}
+                  style={option.swatch ? { backgroundColor: option.swatch } : undefined}
+                />
+              )}
               {option.label}
             </SelectItem>
           ))}

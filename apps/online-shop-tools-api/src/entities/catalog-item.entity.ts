@@ -13,6 +13,7 @@ import { JobRow } from "../jobs/job-row";
 import { CatalogAudience } from "../modules/catalog/catalog.types";
 import { GarmentMaterial, GarmentType } from "../modules/catalog/garment";
 import { CatalogImage } from "./catalog-image.entity";
+import { Color } from "./color.entity";
 import { User } from "./user.entity";
 
 /**
@@ -51,6 +52,18 @@ export class CatalogItem extends JobRow {
 
   @Column({ type: "varchar", length: 30, nullable: true })
   material: GarmentMaterial | null;
+
+  /** The seller's color (`colors.key`). Null only on items created before colors existed. */
+  @Column({ type: "varchar", length: 30, nullable: true })
+  color: string | null;
+
+  @ManyToOne(() => Color, { onDelete: "RESTRICT", onUpdate: "CASCADE" })
+  @JoinColumn({
+    name: "color",
+    referencedColumnName: "key",
+    foreignKeyConstraintName: "catalog_items_color_fkey",
+  })
+  colorDetails?: Color | null;
 
   @OneToMany(() => CatalogImage, (image) => image.catalog)
   images: CatalogImage[];

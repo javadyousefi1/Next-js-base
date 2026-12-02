@@ -12,6 +12,7 @@ import { AiCallLog } from "../src/ai/ai-call-log.service";
 import { AiCall } from "../src/entities/ai-call.entity";
 import { CatalogImage } from "../src/entities/catalog-image.entity";
 import { CatalogItem } from "../src/entities/catalog-item.entity";
+import { Color } from "../src/entities/color.entity";
 import { JobReconciler } from "../src/jobs/job-reconciler.service";
 import {
   deletePublishedMessages,
@@ -25,6 +26,7 @@ import { CatalogProcessor } from "../src/modules/catalog/catalog-processor.servi
 import { CatalogService } from "../src/modules/catalog/catalog.service";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
 import { CatalogGarment } from "../src/modules/catalog/garment";
+import { ColorService } from "../src/modules/color/color.service";
 import {
   FakeStorage,
   insertUser,
@@ -265,6 +267,23 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
       front: [{ buffer: png }],
     });
     assert.equal(created.status, "queued");
+    assert.deepEqual(created.color, {
+      key: "charcoal",
+      name: "ذغالی",
+      hex: "#3C3C3E",
+      family: "neutral",
+    });
+    await assert.rejects(
+      service.create(
+        ownerId,
+        { ...testGarment(), color: "no_such_color" },
+        { front: [{ buffer: png }] },
+      ),
+      { status: 400 },
+    );
+    const colors = await new ColorService(db.getRepository(Color)).list();
+    assert.equal(colors[0].key, "white", "seeded, in display order");
+    assert.ok(colors.length >= 40);
     assert.equal(created.resultUrl, null);
     assert.deepEqual(
       created.images.map(({ view }) => view),

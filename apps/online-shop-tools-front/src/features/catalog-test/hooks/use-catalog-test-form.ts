@@ -5,6 +5,7 @@ import { useQueryStates } from "nuqs";
 import { useState, type FormEvent } from "react";
 
 import { CATALOG_AUDIENCES } from "@/features/catalog-items/schemas/catalog-item.schema";
+import { useColorsQuery } from "@/features/colors/colors.api";
 
 import { useCreateCatalogTestMutation } from "../catalog-test.api";
 import { catalogTestSearchParams } from "../catalog-test.search-params";
@@ -20,11 +21,12 @@ import { useGarmentFields } from "./use-garment-fields";
 const ERROR_KEYS = {
   garmentType: "form.garmentTypeRequired",
   material: "form.materialRequired",
+  color: "form.colorRequired",
   photos: "form.imageRequired",
 } as const;
 
 /**
- * The test form: audience, garment type and material, and up to three photos (front, back, worn).
+ * The test form: audience, garment type, material and color, and up to three photos (front, back, worn).
  * Submitting sends a free test item to the real worker and AI, then follows it through `?item=`.
  */
 export function useCatalogTestForm() {
@@ -33,6 +35,8 @@ export function useCatalogTestForm() {
   const [, setQuery] = useQueryStates(catalogTestSearchParams);
   const [audience, setAudience] = useState<CatalogAudience>(CATALOG_AUDIENCES[0]);
   const garment = useGarmentFields();
+  const [color, setColor] = useState<string | null>(null);
+  const colors = useColorsQuery();
   const [photos, setPhotos] = useState<Record<CatalogView, File | null>>({
     front: null,
     back: null,
@@ -45,6 +49,7 @@ export function useCatalogTestForm() {
     audience,
     garmentType: garment.garmentType,
     material: garment.material,
+    color,
     ...photos,
   });
   // A field's message, once the admin tried to submit and that field has a problem.
@@ -65,6 +70,14 @@ export function useCatalogTestForm() {
     audience,
     setAudience,
     garment,
+    color,
+    setColor,
+    colors: (colors.data ?? []).map(({ key, name, hex }) => ({
+      value: key,
+      label: name,
+      swatch: hex,
+    })),
+    colorsError: colors.error ? t("form.colorsError", { message: colors.error.message }) : null,
     views: CATALOG_VIEWS.map((view) => ({
       view,
       label: t(`views.${view}`),
@@ -76,6 +89,7 @@ export function useCatalogTestForm() {
     errors: {
       garmentType: errorOf("garmentType"),
       material: errorOf("material"),
+      color: errorOf("color"),
       photos: errorOf("photos"),
     },
     formError: create.error ? t("form.error", { message: create.error.message }) : null,

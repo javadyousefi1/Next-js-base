@@ -9,8 +9,10 @@ import { pageWindow, paginated } from "../../common/helpers/paginated";
 import { validateImage } from "../../common/helpers/validate-image";
 import { CatalogImage } from "../../entities/catalog-image.entity";
 import { CatalogItem } from "../../entities/catalog-item.entity";
+import { Color } from "../../entities/color.entity";
 import { StorageObject, StorageService } from "../../services/storage/storage.service";
 import { AiUsageService } from "../ai-usage/ai-usage.service";
+import { activeColor, toColorResponse } from "../color/color.service";
 import {
   chargeCredits,
   InsufficientCreditsException,
@@ -47,11 +49,12 @@ export class CatalogService {
    */
   async create(
     ownerId: string,
-    { audience, garmentType, material }: CatalogGarment,
+    { audience, garmentType, material, color }: CatalogGarment,
     files: CatalogUploads,
     { free = false }: { free?: boolean } = {},
   ) {
     const id = randomUUID();
+    const colorDetails = await activeColor(this.db.getRepository(Color), color);
     const originals = await this.prepareUploads(id, files);
     if (!free) await this.assertAffordable(ownerId);
     await this.storage.uploadAll(originals);
@@ -66,6 +69,7 @@ export class CatalogService {
           audience,
           garmentType,
           material,
+          color,
           creditsCharged: catalogCost,
         });
         const images = originals.map(({ id: imageId, view, key }) =>
@@ -78,6 +82,8 @@ export class CatalogService {
           audience,
           garmentType,
           material,
+          color,
+          colorDetails,
           status: "queued",
           resultKey: null,
           failureReason: null,
@@ -102,7 +108,7 @@ export class CatalogService {
   async list(ownerId: string, pagination: PaginationDto) {
     const [items, total] = await this.items.findAndCount({
       where: { ownerId },
-      relations: { images: true },
+      relations: { images: true, colorDetails: true },
       // Ordering by an image column here would make TypeORM page over item-image pairs.
       order: { createdAt: "DESC", id: "DESC" },
       ...pageWindow(pagination),
@@ -112,7 +118,10 @@ export class CatalogService {
   }
 
   async detail(ownerId: string, id: string) {
-    const item = await this.items.findOne({ where: { id, ownerId }, relations: { images: true } });
+    const item = await this.items.findOne({
+      where: { id, ownerId },
+      relations: { images: true, colorDetails: true },
+    });
     if (!item) throw new NotFoundException("Catalog item not found");
     return { ...(await this.toResponse(item)), panels: await this.panelUrls(item) };
   }
@@ -121,7 +130,7 @@ export class CatalogService {
   async adminList({ status, ownerId, ...pagination }: AdminListCatalogDto) {
     const [items, total] = await this.items.findAndCount({
       where: { ...(status ? { status } : {}), ...(ownerId ? { ownerId } : {}) },
-      relations: { images: true, owner: true },
+      relations: { images: true, owner: true, colorDetails: true },
       order: { createdAt: "DESC", id: "DESC" },
       ...pageWindow(pagination),
     });
@@ -132,7 +141,7 @@ export class CatalogService {
   async adminDetail(id: string) {
     const item = await this.items.findOne({
       where: { id },
-      relations: { images: true, owner: true },
+      relations: { images: true, owner: true, colorDetails: true },
     });
     if (!item) throw new NotFoundException("Catalog item not found");
     const [response] = await this.toAdminResponses([item]);
@@ -220,7 +229,8 @@ export class CatalogService {
    * ownership check, valid for 5 minutes. Fetch the item again for fresh links.
    */
   private async toResponse(item: CatalogItem) {
-    const { id, audience, garmentType, material, status, resultKey, failureReason } = item;
+    const { id, audience, garmentType, material, colorDetails, status, resultKey, failureReason } =
+      item;
     const { creditsCharged, createdAt, images } = item;
     const sorted = [...images].sort(
       (a, b) => CATALOG_VIEWS.indexOf(a.view) - CATALOG_VIEWS.indexOf(b.view),
@@ -240,6 +250,7 @@ export class CatalogService {
       garmentType,
       garmentCategory: garmentType ? garmentCategory(garmentType) : null,
       material,
+      color: colorDetails ? toColorResponse(colorDetails) : null,
       status,
       resultUrl,
       failureReason,

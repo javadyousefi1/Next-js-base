@@ -22,13 +22,13 @@ export class CatalogProcessor {
   ) {}
 
   async process(message: JobMessage): Promise<void> {
-    const item = await catalogJobs.load(this.db, message, { images: true });
+    const item = await catalogJobs.load(this.db, message, { images: true, colorDetails: true });
     if (!item) return; // Already settled by another delivery.
     await catalogJobs.settle(this.db, message, await this.prepare(message, item));
   }
 
   private prepare(message: JobMessage, item: CatalogItem): Promise<JobOutcome> | JobOutcome {
-    const { audience, garmentType, material } = item;
+    const { audience, garmentType, material, colorDetails } = item;
     const photos = [...item.images].sort(
       (a, b) => CATALOG_VIEWS.indexOf(a.view) - CATALOG_VIEWS.indexOf(b.view),
     );
@@ -45,7 +45,12 @@ export class CatalogProcessor {
         this.ai.prepareGarment(
           message,
           photos.map(({ view }, index) => ({ view, image: inputs[index] })),
-          { audience, garmentType, material },
+          {
+            audience,
+            garmentType,
+            material,
+            color: colorDetails ? { prompt: colorDetails.prompt, hex: colorDetails.hex } : null,
+          },
         ),
       derived: (sheet) => this.panels(item.id, sheet),
     });
