@@ -36,20 +36,28 @@ export class CatalogService {
   ) {}
 
   /**
+   * `free` (the admin's test from the panel): no balance check and no charge; the item is
+   * otherwise a normal one, processed and recorded in ai_calls like any other.
+   *
    * 1. Validate the uploaded views and check the balance. 2. Store the originals
    * (all or none). 3. In one transaction, charge the current catalog cost and save
    * the item, its originals and one generation job.
    */
-  async create(ownerId: string, audience: CatalogAudience, files: CatalogUploads) {
+  async create(
+    ownerId: string,
+    audience: CatalogAudience,
+    files: CatalogUploads,
+    { free = false }: { free?: boolean } = {},
+  ) {
     const id = randomUUID();
     const originals = await this.prepareUploads(id, files);
-    await this.assertAffordable(ownerId);
+    if (!free) await this.assertAffordable(ownerId);
     await this.storage.uploadAll(originals);
 
     try {
       const item = await this.db.transaction(async (tx) => {
-        const { catalogCost } = await readCreditSettings(tx);
-        await chargeCredits(tx, ownerId, catalogCost, catalogJobs.referenceType, id);
+        const catalogCost = free ? 0 : (await readCreditSettings(tx)).catalogCost;
+        if (!free) await chargeCredits(tx, ownerId, catalogCost, catalogJobs.referenceType, id);
         const { generatedMaps } = await tx.insert(CatalogItem, {
           id,
           ownerId,
@@ -111,11 +119,24 @@ export class CatalogService {
       order: { createdAt: "DESC", id: "DESC" },
       ...pageWindow(pagination),
     });
+    return paginated(await this.toAdminResponses(items), total, pagination);
+  }
+
+  /** One item of any seller, for the admin (e.g. to follow a test from the panel). */
+  async adminDetail(id: string) {
+    const item = await this.items.findOne({ where: { id }, relations: { images: true, owner: true } });
+    if (!item) throw new NotFoundException("Catalog item not found");
+    const [response] = await this.toAdminResponses([item]);
+    return response;
+  }
+
+  /** The seller's view plus the owner and the item's AI totals. */
+  private async toAdminResponses(items: CatalogItem[]) {
     const ai = await this.aiUsage.totalsFor(
       catalogJobs.referenceType,
       items.map(({ id }) => id),
     );
-    const data = await Promise.all(
+    return Promise.all(
       items.map(async (item) => {
         const totals = ai.get(item.id);
         return {
@@ -129,7 +150,6 @@ export class CatalogService {
         };
       }),
     );
-    return paginated(data, total, pagination);
   }
 
   /** Rejects early, before anything is uploaded, when the balance cannot pay. */

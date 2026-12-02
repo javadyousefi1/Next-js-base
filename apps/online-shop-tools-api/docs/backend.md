@@ -267,7 +267,10 @@ fails the job; it logs the whole record instead. The admin reads it at
 `GET /admin/ai-calls` (filters: `referenceType`, `referenceId`, `status`,
 `provider`, `model`, `from`, `to`) and `GET /admin/ai-calls/summary` (cost, tokens,
 average/p95/max duration, by status and by model); `GET /admin/catalog-items` adds
-`aiCalls`, `aiCostUsd` and `aiDurationMs` per item.
+`aiCalls`, `aiCostUsd` and `aiDurationMs` per item. To test the catalog step from the
+panel, `POST /admin/catalog-items/test` (multipart, same fields as `POST /api/catalog`)
+creates an item owned by the admin **without charging credits** and runs it through the
+real worker and AI; `GET /admin/catalog-items/:id` follows it.
 
 ### Failure handling
 

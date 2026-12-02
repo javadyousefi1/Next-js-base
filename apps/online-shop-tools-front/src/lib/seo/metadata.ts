@@ -50,6 +50,8 @@ type PageNamespace =
   | "WalletTransactions"
   | "Payments"
   | "CatalogItems"
+  | "AiCalls"
+  | "CatalogTest"
   | "Generations"
   | "Settings"
   | "Auth";

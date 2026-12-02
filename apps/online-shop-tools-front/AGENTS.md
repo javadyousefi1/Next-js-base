@@ -117,6 +117,18 @@ routes were added specifically for this panel, see `online-shop-tools-api`'s AGE
 history). Read-only, paginated, filter by `status` and `ownerId`. `resultUrl` here is a presigned
 MinIO URL (5 minutes), not a private-image path — never route it through `/api/proxy-image`.
 
+## AI usage, catalog test
+
+- `/ai-calls` (sidebar "نظارت"): `features/ai-calls`, `GET /admin/ai-calls` (+ `/summary`) — every
+  AI call the backend recorded: summary cards (cost, tokens, duration avg/p95/max), a table filtered
+  by status/reference type/ID/provider/model/date, and a details dialog (prompt, every token count,
+  request ID, rate-limit headers, response body). `ai-call-format.ts` holds the number formatting.
+- `/catalog-test`: `features/catalog-test` — upload front/back/worn photos to
+  `POST /admin/catalog-items/test` (through `/api/upload`; free, no credits charged), then follow the
+  item via `?item=` (`GET /admin/catalog-items/:id`, polled every 3 s while pending) next to its AI
+  calls (`useAiCallsListQuery({ referenceId })`). Test items are the admin's own and also show in
+  `/catalog-items`.
+
 ## Dashboard
 
 `/dashboard`: `features/dashboard`, four stat cards (users, catalog items, generations, active

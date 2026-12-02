@@ -22,5 +22,7 @@ export const BREADCRUMBS: Readonly<Record<string, BreadcrumbLabelKey>> = {
   [ROUTES.payments]: "payments",
   [ROUTES.catalogItems]: "catalogItems",
   [ROUTES.generations]: "generations",
+  [ROUTES.aiCalls]: "aiCalls",
+  [ROUTES.catalogTest]: "catalogTest",
   [ROUTES.settings]: "settings",
 };

@@ -20,6 +20,8 @@ export const ROUTES = {
   payments: "/payments",
   catalogItems: "/catalog-items",
   generations: "/generations",
+  aiCalls: "/ai-calls",
+  catalogTest: "/catalog-test",
   settings: "/settings",
 } as const;
 

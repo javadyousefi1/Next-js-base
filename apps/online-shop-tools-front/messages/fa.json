@@ -37,6 +37,8 @@
     "oversight": "نظارت",
     "catalogItems": "کاتالوگ‌ها",
     "generations": "تولیدها",
+    "aiCalls": "مصرف هوش مصنوعی",
+    "catalogTest": "تست کاتالوگ",
     "settings": "تنظیمات",
     "toggleSidebar": "باز و بسته کردن منو",
     "breadcrumb": "مسیر صفحه",
@@ -383,6 +385,137 @@
       "retrying": "در حال تلاش مجدد",
       "completed": "تکمیل‌شده",
       "failed": "ناموفق"
+    }
+  },
+  "AiCalls": {
+    "title": "مصرف هوش مصنوعی",
+    "description": "تک‌تک درخواست‌ها به هوش مصنوعی: هزینه، زمان، توکن و خطا.",
+    "filters": {
+      "status": "وضعیت",
+      "referenceType": "نوع",
+      "provider": "سرویس",
+      "referenceId": "شناسهٔ آیتم"
+    },
+    "columns": {
+      "startedAt": "زمان",
+      "reference": "برای",
+      "model": "مدل",
+      "status": "وضعیت",
+      "duration": "مدت",
+      "tokens": "توکن",
+      "cost": "هزینه",
+      "error": "خطا"
+    },
+    "statuses": {
+      "succeeded": "موفق",
+      "moderation_blocked": "ردشده توسط فیلتر ایمنی",
+      "rejected": "درخواست نامعتبر",
+      "rate_limited": "محدودیت نرخ",
+      "quota_exceeded": "اعتبار حساب تمام شده",
+      "auth_error": "خطای کلید یا دسترسی",
+      "provider_error": "خطای سرویس‌دهنده",
+      "network_error": "خطای شبکه",
+      "timed_out": "پایان زمان",
+      "invalid_response": "پاسخ نامعتبر",
+      "error": "خطا"
+    },
+    "referenceTypes": {
+      "catalog_item": "کاتالوگ",
+      "generation": "تولید"
+    },
+    "providers": {
+      "openai": "OpenAI",
+      "stand-in": "جایگزین آزمایشی"
+    },
+    "summary": {
+      "calls": "تعداد درخواست",
+      "callsHint": "{succeeded} موفق، {failed} ناموفق",
+      "cost": "هزینهٔ تخمینی",
+      "costHint": "بر اساس توکن‌ها و قیمت ثبت‌شده",
+      "unpriced": "{count} درخواست بدون قیمت",
+      "tokens": "توکن",
+      "tokensHint": "ورودی {input}، خروجی {output}",
+      "duration": "میانگین زمان",
+      "durationHint": "p95: {p95}، بیشترین: {max}",
+      "byStatus": "به تفکیک وضعیت",
+      "byModel": "به تفکیک مدل",
+      "modelCalls": "{calls} درخواست",
+      "empty": "چیزی ثبت نشده است.",
+      "error": "خلاصه بارگذاری نشد."
+    },
+    "details": {
+      "open": "جزئیات",
+      "title": "جزئیات درخواست هوش مصنوعی",
+      "general": "کلی",
+      "status": "وضعیت",
+      "reference": "برای",
+      "attempt": "تلاش / تعویق",
+      "provider": "سرویس",
+      "model": "مدل",
+      "promptVersion": "نسخهٔ پرامپت",
+      "requestId": "شناسهٔ درخواست OpenAI",
+      "httpStatus": "کد HTTP",
+      "timing": "زمان",
+      "startedAt": "تاریخ",
+      "startedTime": "ساعت شروع",
+      "limiterWait": "انتظار در صف",
+      "duration": "مدت کل",
+      "providerProcessing": "پردازش در OpenAI",
+      "usage": "مصرف",
+      "inputImages": "تعداد عکس ورودی",
+      "inputBytes": "حجم ورودی",
+      "outputBytes": "حجم خروجی",
+      "inputTextTokens": "توکن متن ورودی",
+      "inputImageTokens": "توکن عکس ورودی",
+      "inputCachedTokens": "توکن کش‌شده",
+      "outputImageTokens": "توکن عکس خروجی",
+      "outputTextTokens": "توکن متن خروجی",
+      "totalTokens": "مجموع توکن",
+      "cost": "هزینهٔ تخمینی",
+      "error": "خطا",
+      "errorType": "نوع",
+      "errorCode": "کد",
+      "errorMessage": "پیام",
+      "prompt": "پرامپت",
+      "price": "قیمت استفاده‌شده (دلار در هر میلیون توکن)",
+      "request": "درخواست",
+      "response": "پاسخ",
+      "headers": "هدرها"
+    }
+  },
+  "CatalogTest": {
+    "title": "تست کاتالوگ",
+    "description": "عکس لباس را بدهید تا با همان worker و هوش مصنوعی واقعی پردازش شود؛ اعتباری کسر نمی‌شود.",
+    "views": {
+      "front": "جلو",
+      "back": "پشت",
+      "worn": "تن‌خور"
+    },
+    "form": {
+      "audience": "مخاطب",
+      "dropImage": "عکس را اینجا رها کنید یا انتخاب کنید",
+      "imageHint": "JPG، PNG یا WebP، حداکثر ۱۰ مگابایت",
+      "imageRequired": "حداقل یک عکس لازم است.",
+      "submit": "شروع تست",
+      "free": "آیتم تست به نام شما ساخته می‌شود و در فهرست کاتالوگ‌ها هم دیده می‌شود.",
+      "error": "تست شروع نشد: {message}"
+    },
+    "run": {
+      "title": "نتیجهٔ تست",
+      "elapsed": "زمان سپری‌شده",
+      "aiCalls": "درخواست به AI",
+      "aiDuration": "زمان AI",
+      "aiCost": "هزینهٔ AI",
+      "originals": "عکس‌های ورودی",
+      "result": "خروجی",
+      "waiting": "در حال پردازش…",
+      "noResult": "خروجی‌ای ساخته نشد.",
+      "calls": "درخواست‌های هوش مصنوعی",
+      "noCalls": "هنوز درخواستی ثبت نشده است.",
+      "tokens": "{tokens} توکن",
+      "allCalls": "همه در صفحهٔ مصرف",
+      "newTest": "تست جدید",
+      "loadError": "آیتم بارگذاری نشد: {message}"
     }
   },
   "Landing": {

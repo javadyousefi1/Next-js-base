@@ -1,5 +1,7 @@
 import {
+  BotIcon,
   CreditCardIcon,
+  FlaskConicalIcon,
   ImageIcon,
   LayoutDashboardIcon,
   MountainIcon,
@@ -34,6 +36,8 @@ type NavLabelKey =
   | "oversight"
   | "catalogItems"
   | "generations"
+  | "aiCalls"
+  | "catalogTest"
   | "settings";
 
 /** A link to a page. */
@@ -91,6 +95,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         children: [
           { href: ROUTES.catalogItems, labelKey: "catalogItems", icon: ShirtIcon },
           { href: ROUTES.generations, labelKey: "generations", icon: SparklesIcon },
+          { href: ROUTES.aiCalls, labelKey: "aiCalls", icon: BotIcon },
+          { href: ROUTES.catalogTest, labelKey: "catalogTest", icon: FlaskConicalIcon },
         ],
       },
       { href: ROUTES.settings, labelKey: "settings", icon: SettingsIcon },

@@ -268,6 +268,36 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     assert.equal((await service.list(strangerId, { page: 1, limit: 20 })).total, 0);
   });
 
+  it("lets the admin test the catalog step for free and follow the item", async () => {
+    const service = new CatalogService(
+      db,
+      db.getRepository(CatalogItem),
+      storage as never,
+      new AiUsageService(db.getRepository(AiCall)),
+    );
+    const broke = await insertUser(db, "09120000077", 0);
+    const created = await service.create(
+      broke,
+      CatalogAudience.Women,
+      { front: [{ buffer: png }] },
+      { free: true },
+    );
+    assert.equal(created.creditsCharged, 0);
+    const [{ count }] = await db.query(
+      "SELECT count(*)::int AS count FROM wallet_transactions WHERE reference_id = $1",
+      [created.id],
+    );
+    assert.equal(count, 0, "nothing charged");
+
+    await processor.process({ id: created.id, attempt: 1, deferral: 0 });
+    const detail = await service.adminDetail(created.id);
+    assert.equal(detail.status, "completed");
+    assert.equal(detail.ownerPhone, "09120000077");
+    assert.equal(detail.aiCalls, 1);
+    assert.ok(detail.resultUrl);
+    await assert.rejects(service.adminDetail(randomUUID()), /not found/);
+  });
+
   it("lets the admin list every seller's items, filtered by status or owner", async () => {
     const service = new CatalogService(
       db,

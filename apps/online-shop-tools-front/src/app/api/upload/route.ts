@@ -6,10 +6,15 @@ import { bffError, bffJson } from "@/server/bff/responses";
 import { upstream } from "@/server/http/upstream";
 
 /**
- * The only multipart upload endpoints of the backend: creating a pose, a background or a model.
- * The form's `endpoint` field picks one; anything else is refused.
+ * The only multipart upload endpoints of the backend: creating a pose, a background or a model,
+ * and the admin's free catalog test. The form's `endpoint` field picks one; anything else is refused.
  */
-const ALLOWED_ENDPOINTS = new Set(["/api/poses", "/api/backgrounds", "/api/models"]);
+const ALLOWED_ENDPOINTS = new Set([
+  "/api/poses",
+  "/api/backgrounds",
+  "/api/models",
+  "/admin/catalog-items/test",
+]);
 
 /**
  * BFF upload: forwards a multipart form to the upstream with the access token. The generic
