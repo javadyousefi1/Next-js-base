@@ -37,6 +37,8 @@ npm-debug.log*
 .DS_Store
 *.pem
 *.tsbuildinfo
+# Redis snapshot written when redis-server runs in a project folder
+dump.rdb
 .vercel/
 .cache/
 .eslintcache

@@ -87,6 +87,27 @@ export class OpenAiError extends Error {
   }
 }
 
+/** A successful answer we cannot use (no image, or bytes that are not one): paid for, so keep it all. */
+export function invalidResponse(
+  message: string,
+  answer: Pick<ImageEditResult, "httpStatus" | "requestId" | "processingMs" | "headers"> & {
+    body: unknown;
+  },
+): OpenAiError {
+  const { httpStatus, requestId, processingMs, headers, body } = answer;
+  return new OpenAiError(message, {
+    httpStatus,
+    type: "invalid_response",
+    code: null,
+    param: null,
+    requestId,
+    processingMs,
+    retryAfterSeconds: null,
+    headers,
+    body,
+  });
+}
+
 /** The request never got an answer (DNS, TLS, connection reset, our abort). */
 export class OpenAiNetworkError extends Error {
   override name = "OpenAiNetworkError";
@@ -160,14 +181,10 @@ export class OpenAiImages {
     const body = json as ImagesResponseBody | undefined;
     const b64 = body?.data?.[0]?.b64_json;
     if (!body || typeof b64 !== "string" || !b64) {
-      throw new OpenAiError("OpenAI answered without an image", {
+      throw invalidResponse("OpenAI answered without an image", {
         httpStatus: response.status,
-        type: "invalid_response",
-        code: null,
-        param: null,
         requestId,
         processingMs,
-        retryAfterSeconds: null,
         headers,
         body: body ? withoutImages(body) : text.slice(0, 2000),
       });

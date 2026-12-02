@@ -9,6 +9,7 @@ import {
   formatCount,
   formatDuration,
   formatJson,
+  formatTime,
   formatUsd,
   promptOf,
 } from "../ai-call-format";
@@ -39,7 +40,7 @@ export function useAiCallDetails(call: AiCall) {
       title: t("timing"),
       rows: [
         { label: t("startedAt"), value: formatJalaliDate(call.startedAt) },
-        { label: t("startedTime"), value: new Date(call.startedAt).toLocaleTimeString("fa-IR") },
+        { label: t("startedTime"), value: formatTime(call.startedAt) },
         { label: t("limiterWait"), value: formatDuration(call.limiterWaitMs) },
         { label: t("duration"), value: formatDuration(call.durationMs) },
         { label: t("providerProcessing"), value: formatDuration(call.providerProcessingMs) },

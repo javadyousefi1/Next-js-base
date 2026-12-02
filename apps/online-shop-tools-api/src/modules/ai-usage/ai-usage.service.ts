@@ -56,7 +56,7 @@ export class AiUsageService {
 
   /** Totals over the filter: calls by status and by model, cost, tokens and time. */
   async summary(filters: AiCallFiltersDto): Promise<AiUsageSummary> {
-    const totals = await this.filtered(filters)
+    const totalsQuery = this.filtered(filters)
       .select("count(*)::int", "calls")
       .addSelect("count(*) FILTER (WHERE call.status = 'succeeded')::int", "succeeded")
       .addSelect("count(*) FILTER (WHERE call.status <> 'succeeded')::int", "failed")
@@ -73,17 +73,15 @@ export class AiUsageService {
         "coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY call.durationMs), 0)::int",
         "p95DurationMs",
       )
-      .addSelect("coalesce(max(call.durationMs), 0)::int", "maxDurationMs")
-      .getRawOne<Record<string, string | number>>();
+      .addSelect("coalesce(max(call.durationMs), 0)::int", "maxDurationMs");
 
-    const byStatus = await this.filtered(filters)
+    const byStatusQuery = this.filtered(filters)
       .select("call.status", "status")
       .addSelect("count(*)::int", "calls")
       .groupBy("call.status")
-      .orderBy("calls", "DESC")
-      .getRawMany();
+      .orderBy("calls", "DESC");
 
-    const byModel = await this.filtered(filters)
+    const byModelQuery = this.filtered(filters)
       .select("call.provider", "provider")
       .addSelect("call.model", "model")
       .addSelect("count(*)::int", "calls")
@@ -91,8 +89,13 @@ export class AiUsageService {
       .addSelect("coalesce(round(avg(call.durationMs)), 0)::int", "avgDurationMs")
       .groupBy("call.provider")
       .addGroupBy("call.model")
-      .orderBy("calls", "DESC")
-      .getRawMany();
+      .orderBy("calls", "DESC");
+
+    const [totals, byStatus, byModel] = await Promise.all([
+      totalsQuery.getRawOne<Record<string, string | number>>(),
+      byStatusQuery.getRawMany<AiUsageSummary["byStatus"][number]>(),
+      byModelQuery.getRawMany<AiUsageSummary["byModel"][number]>(),
+    ]);
 
     // PostgreSQL sends bigint as a string.
     const number = (key: string) => Number(totals?.[key] ?? 0);

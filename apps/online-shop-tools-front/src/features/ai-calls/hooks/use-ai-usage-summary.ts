@@ -44,8 +44,8 @@ export function useAiUsageSummary() {
           label: t("summary.tokens"),
           value: formatCount(data.totalTokens),
           hint: t("summary.tokensHint", {
-            input: data.inputTokens.toLocaleString("fa-IR"),
-            output: data.outputTokens.toLocaleString("fa-IR"),
+            input: formatCount(data.inputTokens),
+            output: formatCount(data.outputTokens),
           }),
         },
         {

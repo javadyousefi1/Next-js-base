@@ -58,6 +58,7 @@ export function classifyAiFailure(error: unknown): AiCallFailure {
     responseHeaders: null,
     response: null,
     pauseSeconds: null,
+    reason: message,
   };
 
   if (error instanceof AiRateLimitedError) {
@@ -66,17 +67,16 @@ export function classifyAiFailure(error: unknown): AiCallFailure {
       status: "rate_limited",
       defer: true,
       pauseSeconds: error.retryAfterSeconds,
-      reason: message,
     };
   }
   if (error instanceof AiTimeoutError) {
-    return { ...base, status: "timed_out", defer: false, reason: message };
+    return { ...base, status: "timed_out", defer: false };
   }
   if (error instanceof OpenAiNetworkError) {
-    return { ...base, status: "network_error", defer: true, reason: message };
+    return { ...base, status: "network_error", defer: true };
   }
   if (!(error instanceof OpenAiError)) {
-    return { ...base, status: "error", defer: false, reason: message };
+    return { ...base, status: "error", defer: false };
   }
 
   const { details } = error;
@@ -93,7 +93,7 @@ export function classifyAiFailure(error: unknown): AiCallFailure {
   const status = details.httpStatus ?? 0;
 
   if (details.type === "invalid_response") {
-    return { ...provider, status: "invalid_response", defer: false, reason: message };
+    return { ...provider, status: "invalid_response", defer: false };
   }
   if (status === 429 && details.code === "insufficient_quota") {
     return {
@@ -110,7 +110,6 @@ export function classifyAiFailure(error: unknown): AiCallFailure {
       status: "rate_limited",
       defer: true,
       pauseSeconds: details.retryAfterSeconds ?? DEFAULT_RATE_LIMIT_PAUSE_SECONDS,
-      reason: message,
     };
   }
   if (status === 401 || status === 403 || status === 404) {
@@ -119,7 +118,6 @@ export function classifyAiFailure(error: unknown): AiCallFailure {
       status: "auth_error",
       defer: true,
       pauseSeconds: ACCOUNT_PROBLEM_PAUSE_SECONDS,
-      reason: message,
     };
   }
   if (details.code === "moderation_blocked") {
@@ -131,7 +129,7 @@ export function classifyAiFailure(error: unknown): AiCallFailure {
     };
   }
   if (status >= 400 && status < 500) {
-    return { ...provider, status: "rejected", defer: false, reason: message };
+    return { ...provider, status: "rejected", defer: false };
   }
-  return { ...provider, status: "provider_error", defer: true, reason: message };
+  return { ...provider, status: "provider_error", defer: true };
 }

@@ -1,18 +1,18 @@
 import { z } from "zod";
 
 import {
-  CATALOG_AUDIENCES,
-  type JOB_STATUSES,
+  catalogAudienceSchema,
+  type CatalogItem,
 } from "@/features/catalog-items/schemas/catalog-item.schema";
 
 export const CATALOG_VIEWS = ["front", "back", "worn"] as const;
 export type CatalogView = (typeof CATALOG_VIEWS)[number];
-export type CatalogAudience = (typeof CATALOG_AUDIENCES)[number];
+export type CatalogAudience = CatalogItem["audience"];
 
 /** The test form: an audience and at least one of the three photos. */
 export const catalogTestInputSchema = z
   .object({
-    audience: z.enum(CATALOG_AUDIENCES),
+    audience: catalogAudienceSchema,
     front: z.instanceof(File).nullable(),
     back: z.instanceof(File).nullable(),
     worn: z.instanceof(File).nullable(),
@@ -26,7 +26,7 @@ export type CatalogTestInput = z.infer<typeof catalogTestInputSchema>;
 export type CatalogTestItem = {
   id: string;
   audience: CatalogAudience;
-  status: (typeof JOB_STATUSES)[number];
+  status: CatalogItem["status"];
   resultUrl: string | null;
   failureReason: string | null;
   createdAt: string;

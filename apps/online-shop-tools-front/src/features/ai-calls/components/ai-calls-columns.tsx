@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 
 import { formatJalaliDate } from "@/lib/format-date";
 
-import { formatCount, formatDuration, formatUsd } from "../ai-call-format";
+import { formatCount, formatDuration, formatTime, formatUsd } from "../ai-call-format";
 import { useAiCallActions } from "../hooks/use-ai-call-actions";
 import type { AiCall, AiCallStatus } from "../schemas/ai-call.schema";
 
@@ -37,9 +37,7 @@ export function useAiCallsColumns(): DataTableColumn<AiCall>[] {
       cell: (call) => (
         <span className="whitespace-nowrap">
           {formatJalaliDate(call.startedAt)}{" "}
-          <span className="text-muted-foreground">
-            {new Date(call.startedAt).toLocaleTimeString("fa-IR")}
-          </span>
+          <span className="text-muted-foreground">{formatTime(call.startedAt)}</span>
         </span>
       ),
     },

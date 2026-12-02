@@ -6,12 +6,12 @@ import { useQueryStates } from "nuqs";
 import { useRef, useState } from "react";
 
 import { ROUTES } from "@/config/routes";
-import { formatDuration, formatUsd } from "@/features/ai-calls/ai-call-format";
+import { formatCount, formatDuration, formatUsd } from "@/features/ai-calls/ai-call-format";
 import { useAiCallsListQuery } from "@/features/ai-calls/ai-calls.api";
 
 import { useCatalogTestItemQuery } from "../catalog-test.api";
 import { catalogTestSearchParams } from "../catalog-test.search-params";
-import { isPending } from "../schemas/catalog-test.schema";
+import { isPending, type CatalogTestItem } from "../schemas/catalog-test.schema";
 
 /** While the worker has the item, ask again every this many seconds. */
 const POLL_TICKS = 3;
@@ -73,7 +73,7 @@ export function useCatalogTestRun() {
     stats: data
       ? [
           { label: t("run.elapsed"), value: pending ? formatDuration(elapsedMs) : "—" },
-          { label: t("run.aiCalls"), value: data.aiCalls.toLocaleString("fa-IR") },
+          { label: t("run.aiCalls"), value: formatCount(data.aiCalls) },
           { label: t("run.aiDuration"), value: formatDuration(data.aiDurationMs) },
           { label: t("run.aiCost"), value: formatUsd(data.aiCostUsd) },
         ]
@@ -84,7 +84,7 @@ export function useCatalogTestRun() {
       status: tAiStatus(call.status),
       succeeded: call.status === "succeeded",
       duration: formatDuration(call.durationMs),
-      tokens: call.totalTokens?.toLocaleString("fa-IR") ?? "—",
+      tokens: formatCount(call.totalTokens),
       cost: formatUsd(call.costUsd),
       error: call.errorMessage,
     })),
@@ -95,7 +95,7 @@ export function useCatalogTestRun() {
 
 /** The status badge's colour: red when failed, grey while waiting, primary when done. */
 function badgeVariant(
-  status: string | undefined,
+  status: CatalogTestItem["status"] | undefined,
   pending: boolean,
 ): "destructive" | "secondary" | "default" {
   if (status === "failed") return "destructive";

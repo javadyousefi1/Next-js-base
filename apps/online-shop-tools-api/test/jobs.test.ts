@@ -7,17 +7,11 @@ import { Logger } from "@nestjs/common";
 import { AiGateway, simulatedFault } from "../src/ai/ai-gateway.service";
 import { AiUnavailableError } from "../src/ai/ai-limiter.service";
 import { isDatabaseOutage, isTransientDatabaseError } from "../src/common/helpers/database-errors";
-import { produceImage } from "../src/jobs/produce-image";
+import { produceImage, uploadRetry } from "../src/jobs/produce-image";
 import { deferralDelaySeconds } from "../src/jobs/row-jobs";
 import { catalogJobs } from "../src/modules/catalog/catalog-job";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
-import {
-  FakeAiCallLog,
-  FakeStorage,
-  testConfig,
-  testPng,
-  unusedOpenAi,
-} from "./support/test-env";
+import { FakeAiCallLog, FakeStorage, testConfig, testPng, unusedOpenAi } from "./support/test-env";
 
 Logger.overrideLogger(false);
 
@@ -67,11 +61,11 @@ describe("database error classification", () => {
 });
 
 describe("producing an image", () => {
+  uploadRetry.delaysMs = [0, 0];
   const job = (generate: (inputs: Buffer[]) => Promise<Buffer>) => ({
     inputKeys: ["in"],
     resultKey: "out",
     generate,
-    uploadRetryDelaysMs: [0, 0],
   });
 
   it("stores the result and reports success", async () => {
@@ -165,7 +159,11 @@ describe("AI gateway", () => {
     };
     const config = testConfig({ fakeAi: { latencyMs: 0, injectFaults: true }, ...overrides });
     const log = new FakeAiCallLog();
-    return { ai: new AiGateway(limiter as never, config, log as never, unusedOpenAi()), calls, log };
+    return {
+      ai: new AiGateway(limiter as never, config, log as never, unusedOpenAi()),
+      calls,
+      log,
+    };
   }
 
   it("holds a limiter slot for every call and releases it, even when the call fails", async () => {
@@ -189,7 +187,10 @@ describe("AI gateway", () => {
 
   it("turns a 429 into a shared pause and a deferral", async () => {
     const { ai, calls } = gateway();
-    await assert.rejects(ai.prepareGarment(task("3abc"), [front(await testPng())], CatalogAudience.Women), AiUnavailableError);
+    await assert.rejects(
+      ai.prepareGarment(task("3abc"), [front(await testPng())], CatalogAudience.Women),
+      AiUnavailableError,
+    );
     assert.deepEqual(calls, ["acquire", "pause 5s", "release"]);
   });
 
@@ -199,6 +200,9 @@ describe("AI gateway", () => {
       ai: { maxConcurrency: 5, maxPerMinute: 60, timeoutMs: 1 },
     });
     const big = await testPng(4000, 3000);
-    await assert.rejects(ai.prepareGarment(task("4abc"), [front(big), front(big), front(big)], CatalogAudience.Women), /timed out/);
+    await assert.rejects(
+      ai.prepareGarment(task("4abc"), [front(big), front(big), front(big)], CatalogAudience.Women),
+      /timed out/,
+    );
   });
 });

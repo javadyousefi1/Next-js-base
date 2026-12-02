@@ -14,7 +14,7 @@ import {
   EditImage,
   ImageEditRequest,
   ImageUsage,
-  OpenAiError,
+  invalidResponse,
   OpenAiImages,
 } from "./openai-images.client";
 import { billedTokens, estimateCostUsd, priceFor } from "./openai-pricing";
@@ -77,8 +77,8 @@ const MAX_INPUT_EDGE = 1536;
 @Injectable()
 export class AiGateway {
   private readonly logger = new Logger(AiGateway.name);
-  private readonly provider: AiProvider;
-  private readonly openAiSettings: OpenAiSettings;
+  /** OpenAI's image settings when AI_PROVIDER=openai; null means the stand-in. */
+  private readonly openAiSettings: OpenAiSettings | null;
   private readonly timeoutMs: number;
   private readonly grayscale: boolean;
   private readonly fake: { latencyMs: number; injectFaults: boolean };
@@ -94,13 +94,7 @@ export class AiGateway {
       openai?: OpenAiSettings;
       timeoutMs: number;
     }>("ai");
-    this.provider = ai.provider ?? "stand-in";
-    this.openAiSettings = ai.openai ?? {
-      model: "gpt-image-2.6-flare",
-      quality: "medium",
-      size: "1024x1536",
-      moderation: "auto",
-    };
+    this.openAiSettings = ai.provider === "openai" && ai.openai ? ai.openai : null;
     this.timeoutMs = ai.timeoutMs;
     this.grayscale = config.get<boolean>("catalogGrayscale") ?? false;
     this.fake = config.getOrThrow("fakeAi");
@@ -112,55 +106,65 @@ export class AiGateway {
     photos: GarmentPhoto[],
     audience: CatalogAudience,
   ): Promise<Buffer> {
-    if (this.provider !== "openai") {
+    if (!this.openAiSettings) {
       const images = photos.map(({ image }) => image);
       return this.run(task, standInCall("catalog_item", "catalog.prepare", images), async () => ({
         image: await prepareGarmentStandIn(images, this.grayscale),
       }));
     }
-
-    const images = await Promise.all(photos.map(({ view, image }) => toEditImage(view, image)));
-    const request: ImageEditRequest = {
-      model: this.openAiSettings.model,
+    return this.editImage(task, this.openAiSettings, {
+      referenceType: "catalog_item",
+      promptVersion: CATALOG_PROMPT_VERSION,
       prompt: catalogPrompt(
         photos.map(({ view }) => view),
         audience,
       ),
+      images: await Promise.all(photos.map(({ view, image }) => toEditImage(view, image))),
+    });
+  }
+
+  /** Step 2: the model wearing the garment, in the pose, on the background. Stand-in only for now. */
+  generateLook(task: AiTask, inputs: LookInputs): Promise<Buffer> {
+    const images = [inputs.garment, ...inputs.model, inputs.pose, inputs.background];
+    return this.run(task, standInCall("generation", "generation.look", images), async () => ({
+      image: await generateLookStandIn(inputs, this.grayscale),
+    }));
+  }
+
+  /** One OpenAI image edit, recorded with everything the API answered. */
+  private editImage(
+    task: AiTask,
+    settings: OpenAiSettings,
+    input: { referenceType: string; promptVersion: string; prompt: string; images: EditImage[] },
+  ): Promise<Buffer> {
+    const { referenceType, promptVersion, prompt, images } = input;
+    const request: ImageEditRequest = {
+      model: settings.model,
+      prompt,
       images,
-      quality: this.openAiSettings.quality,
-      size: this.openAiSettings.size,
+      quality: settings.quality,
+      size: settings.size,
       output_format: "webp",
-      moderation: this.openAiSettings.moderation,
+      moderation: settings.moderation,
       n: 1,
     };
     const call: PreparedCall = {
-      referenceType: "catalog_item",
+      referenceType,
       provider: "openai",
       operation: "images.edit",
       model: request.model,
-      promptVersion: CATALOG_PROMPT_VERSION,
+      promptVersion,
       request: {
         ...request,
         images: images.map(({ name, type, data }) => ({ name, type, bytes: data.length })),
       },
       inputImages: images.length,
-      inputBytes: images.reduce((sum, { data }) => sum + data.length, 0),
+      inputBytes: totalBytes(images.map(({ data }) => data)),
     };
     return this.run(task, call, async (signal) => {
       const result = await this.openai.edit(request, signal);
       const image = await asWebp(result.image).catch((error: unknown) => {
-        // Paid for, but unusable: keep the request ID, headers and usage in the record.
-        throw new OpenAiError(`OpenAI returned an undecodable image: ${String(error)}`, {
-          httpStatus: result.httpStatus,
-          type: "invalid_response",
-          code: null,
-          param: null,
-          requestId: result.requestId,
-          processingMs: result.processingMs,
-          retryAfterSeconds: null,
-          headers: result.headers,
-          body: result.body,
-        });
+        throw invalidResponse(`OpenAI returned an undecodable image: ${String(error)}`, result);
       });
       return {
         image,
@@ -173,14 +177,6 @@ export class AiGateway {
         ...usageColumns(request.model, result.body.usage),
       };
     });
-  }
-
-  /** Step 2: the model wearing the garment, in the pose, on the background. Stand-in only for now. */
-  generateLook(task: AiTask, inputs: LookInputs): Promise<Buffer> {
-    const images = [inputs.garment, ...inputs.model, inputs.pose, inputs.background];
-    return this.run(task, standInCall("generation", "generation.look", images), async () => ({
-      image: await generateLookStandIn(inputs, this.grayscale),
-    }));
   }
 
   private async run(
@@ -269,9 +265,8 @@ export function simulatedFault({ id, attempt, deferral }: AiTask): string | unde
 
 /** The token and cost columns of a record, from the API's `usage`. */
 export function usageColumns(model: string, usage: ImageUsage | undefined) {
-  if (!usage) {
-    return { price: priceFor(model) };
-  }
+  const price = priceFor(model);
+  if (!usage) return { price };
   const billed = billedTokens(usage);
   return {
     inputTokens: usage.input_tokens,
@@ -283,7 +278,7 @@ export function usageColumns(model: string, usage: ImageUsage | undefined) {
     outputTextTokens: billed.textOutput,
     totalTokens: usage.total_tokens,
     costUsd: estimateCostUsd(model, usage),
-    price: priceFor(model),
+    price,
   };
 }
 
@@ -296,8 +291,12 @@ function standInCall(referenceType: string, operation: string, images: Buffer[])
     promptVersion: null,
     request: { images: images.map((image) => ({ bytes: image.length })) },
     inputImages: images.length,
-    inputBytes: images.reduce((sum, image) => sum + image.length, 0),
+    inputBytes: totalBytes(images),
   };
+}
+
+function totalBytes(buffers: Buffer[]): number {
+  return buffers.reduce((sum, buffer) => sum + buffer.length, 0);
 }
 
 /** Every optional column empty, so a record always has all of them. */

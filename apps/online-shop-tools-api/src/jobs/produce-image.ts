@@ -19,12 +19,7 @@ export const uploadRetry = { delaysMs: [1000, 3000, 9000] };
  */
 export async function produceImage(
   storage: Pick<StorageService, "exists" | "downloadBuffer" | "upload">,
-  job: {
-    inputKeys: string[];
-    resultKey: string;
-    generate: (inputs: Buffer[]) => Promise<Buffer>;
-    uploadRetryDelaysMs?: number[];
-  },
+  job: { inputKeys: string[]; resultKey: string; generate: (inputs: Buffer[]) => Promise<Buffer> },
 ): Promise<JobOutcome> {
   let inputs: Buffer[];
   try {
@@ -48,14 +43,27 @@ export async function produceImage(
       : { result: "failed", reason };
   }
 
-  for (const wait of [...(job.uploadRetryDelaysMs ?? uploadRetry.delaysMs), null]) {
+  return (await uploadWithRetries(storage, job.resultKey, image))
+    ? { result: "succeeded", resultKey: job.resultKey }
+    : { result: "deferred", reason: "storage unavailable" };
+}
+
+/** Uploads, waiting and trying again after each of `uploadRetry.delaysMs`. False when every try failed. */
+async function uploadWithRetries(
+  storage: Pick<StorageService, "upload">,
+  key: string,
+  image: Buffer,
+): Promise<boolean> {
+  for (const wait of uploadRetry.delaysMs) {
     try {
-      await storage.upload(job.resultKey, image, RESULT_IMAGE_TYPE);
-      return { result: "succeeded", resultKey: job.resultKey };
+      await storage.upload(key, image, RESULT_IMAGE_TYPE);
+      return true;
     } catch {
-      if (wait === null) break;
       await delay(wait);
     }
   }
-  return { result: "deferred", reason: "storage unavailable" };
+  return storage.upload(key, image, RESULT_IMAGE_TYPE).then(
+    () => true,
+    () => false,
+  );
 }

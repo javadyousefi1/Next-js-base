@@ -23,6 +23,11 @@ export function formatDuration(ms: number | null): string {
   return `${minutes} د ${(seconds % 60).toLocaleString("fa-IR")} ث`;
 }
 
+/** The local time of day of an ISO timestamp, Persian digits: `۱۲:۴۴:۲۶`. */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("fa-IR");
+}
+
 /** A count with Persian digits, or a dash when unknown. */
 export function formatCount(value: number | null): string {
   return value === null ? "—" : value.toLocaleString("fa-IR");
