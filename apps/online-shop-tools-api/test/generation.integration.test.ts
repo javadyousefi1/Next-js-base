@@ -8,11 +8,13 @@ import { Logger } from "@nestjs/common";
 import sharp = require("sharp");
 import { DataSource } from "typeorm";
 
+import { AiCall } from "../src/entities/ai-call.entity";
 import { Background, BackgroundName } from "../src/entities/background.entity";
 import { CatalogItem } from "../src/entities/catalog-item.entity";
 import { Generation } from "../src/entities/generation.entity";
 import { Model, ModelGender } from "../src/entities/model.entity";
 import { Pose, PoseName } from "../src/entities/pose.entity";
+import { AiUsageService } from "../src/modules/ai-usage/ai-usage.service";
 import { CatalogAudience } from "../src/modules/catalog/catalog.types";
 import { generationJobs } from "../src/modules/generation/generation-job";
 import { GenerationProcessor } from "../src/modules/generation/generation-processor.service";
@@ -59,6 +61,7 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
       db.getRepository(Pose),
       db.getRepository(Background),
       storage as never,
+      new AiUsageService(db.getRepository(AiCall)),
     );
     processor = new GenerationProcessor(db, storage as never, testAi(testConfig()));
   });
@@ -75,6 +78,9 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
       id,
       ownerId,
       audience: CatalogAudience.Women,
+      garmentType: "hoodie",
+      material: "teddy",
+      color: "charcoal",
       status: status as never,
       resultKey: status === "completed" ? stored(`catalog/${id}/result.webp`) : null,
     });
@@ -274,5 +280,30 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
     assert.equal(row.status, "failed");
     assert.match(row.failureReason, /60 minutes/);
     assert.equal(await balance(), 1000);
+  });
+
+  it("lets the admin test for free with any seller's item and model, using the sheet's panels", async () => {
+    const adminId = await insertUser(db, "09120000077", 0);
+    const dto = { ...(await choices()), modelId: await model(sellerId) };
+    for (const view of ["front", "back", "worn"]) {
+      stored(`catalog/${dto.catalogId}/panels/${view}.webp`);
+    }
+    await assert.rejects(service.create(adminId, dto), { status: 404 }, "not as a seller");
+
+    const created = await service.create(adminId, dto, { test: true });
+    assert.equal(created.creditsCharged, 0);
+    assert.equal(await balance(adminId), 0);
+    const row = await db.getRepository(Generation).findOneByOrFail({ id: created.id });
+    assert.deepEqual(row.inputs.garmentPanelKeys, {
+      front: `catalog/${dto.catalogId}/panels/front.webp`,
+      back: `catalog/${dto.catalogId}/panels/back.webp`,
+      worn: `catalog/${dto.catalogId}/panels/worn.webp`,
+    });
+
+    await processor.process((await jobsFor(created.id))[0].payload);
+    const detail = await service.adminDetail(created.id);
+    assert.equal(detail.status, "completed");
+    assert.equal(detail.ownerId, adminId);
+    assert.equal(detail.aiCalls, 0, "the test gateway records nowhere");
   });
 });

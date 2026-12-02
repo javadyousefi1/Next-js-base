@@ -13,6 +13,7 @@ import {
   SparklesIcon,
   UserRoundIcon,
   UsersIcon,
+  WandSparklesIcon,
   WalletIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -38,6 +39,7 @@ type NavLabelKey =
   | "generations"
   | "aiCalls"
   | "catalogTest"
+  | "generationTest"
   | "settings";
 
 /** A link to a page. */
@@ -97,6 +99,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           { href: ROUTES.generations, labelKey: "generations", icon: SparklesIcon },
           { href: ROUTES.aiCalls, labelKey: "aiCalls", icon: BotIcon },
           { href: ROUTES.catalogTest, labelKey: "catalogTest", icon: FlaskConicalIcon },
+          { href: ROUTES.generationTest, labelKey: "generationTest", icon: WandSparklesIcon },
         ],
       },
       { href: ROUTES.settings, labelKey: "settings", icon: SettingsIcon },

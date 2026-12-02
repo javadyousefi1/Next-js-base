@@ -131,6 +131,11 @@ MinIO URL (5 minutes), not a private-image path — never route it through `/api
   `/catalog-items`. The result is one landscape reference sheet (front, back, worn); the backend
   also cuts it into its three panels (`panels`), shown side by side with their captions, with a
   link to the whole sheet (older items without panels show the sheet itself).
+- `/generation-test`: `features/generation-test` — step 2 (the final picture): pick a completed
+  catalog item (any seller's), a model, a pose and a background by their thumbnails
+  (`ImagePicker`; the lists come from the existing features' queries, newest 100), then
+  `POST /admin/generations/test` (JSON through `/api/proxy`; free) and follow `?item=`
+  (`GET /admin/generations/:id`, polled every 3 s) next to its AI calls.
 - Garment types and materials: `features/catalog-items/schemas/garment.ts` mirrors the backend's
   fixed lists (`src/modules/catalog/garment.ts`) — add a key in both, plus its label in
   `messages/fa.json` → `Garment`. A key the panel does not know yet reads as `null` (`.catch`).

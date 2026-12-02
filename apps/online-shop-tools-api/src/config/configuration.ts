@@ -50,6 +50,11 @@ function aiProviderConfig() {
   if (!OPENAI_QUALITIES.includes(quality)) {
     throw new Error(`OPENAI_IMAGE_QUALITY must be one of ${OPENAI_QUALITIES.join(", ")}`);
   }
+  // Step 2 shows a face: below medium it looks artificial.
+  const generationQuality = (process.env.OPENAI_GENERATION_QUALITY || "medium") as OpenAiQuality;
+  if (!OPENAI_QUALITIES.includes(generationQuality)) {
+    throw new Error(`OPENAI_GENERATION_QUALITY must be one of ${OPENAI_QUALITIES.join(", ")}`);
+  }
   const moderation = process.env.OPENAI_IMAGE_MODERATION || "auto";
   if (moderation !== "auto" && moderation !== "low") {
     throw new Error("OPENAI_IMAGE_MODERATION must be auto or low");
@@ -63,6 +68,7 @@ function aiProviderConfig() {
       project: process.env.OPENAI_PROJECT || undefined,
       model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2",
       quality,
+      generationQuality,
       moderation: moderation as "auto" | "low",
     },
   };

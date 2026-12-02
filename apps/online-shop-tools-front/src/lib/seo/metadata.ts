@@ -52,6 +52,7 @@ type PageNamespace =
   | "CatalogItems"
   | "AiCalls"
   | "CatalogTest"
+  | "GenerationTest"
   | "Generations"
   | "Settings"
   | "Auth";

@@ -15,7 +15,16 @@ import {
   OpenAiNetworkError,
 } from "../src/ai/openai-images.client";
 import { estimateCostUsd } from "../src/ai/openai-pricing";
-import { CATALOG_PROMPT_VERSION, CATALOG_SHEET_SIZE } from "../src/ai/prompts";
+import {
+  CATALOG_PROMPT_VERSION,
+  CATALOG_SHEET_SIZE,
+  GENERATION_PROMPT_VERSION,
+  GENERATION_SIZE,
+  generationPrompt,
+} from "../src/ai/prompts";
+import { BackgroundName } from "../src/entities/background.entity";
+import { ModelGender } from "../src/entities/model.entity";
+import { PoseName } from "../src/entities/pose.entity";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
 import { FakeAiCallLog, testConfig, testPromptGarment, testPng } from "./support/test-env";
 
@@ -222,6 +231,7 @@ describe("AI gateway with OpenAI", () => {
         openai: {
           model: "gpt-image-2.6-flare",
           quality: "low",
+          generationQuality: "medium",
           size: "1024x1536",
           moderation: "auto",
         },
@@ -327,6 +337,54 @@ describe("AI gateway with OpenAI", () => {
     assert.equal(log.records[0].status, "rate_limited");
     assert.equal(log.records[0].httpStatus, 429);
     assert.equal(log.records[0].costUsd, null);
+  });
+
+  it("sends step 2 every input with its role, at the generation quality, in portrait", async () => {
+    const b64 = await webpBase64();
+    const { fetchFn, requests } = fakeFetch(() =>
+      json(200, { created: 1, data: [{ b64_json: b64 }], usage: USAGE }),
+    );
+    const { ai, log } = gateway(fetchFn);
+    const png = await testPng();
+    await ai.generateLook(
+      task,
+      { garment: [png, png, png], model: [png, png, png], pose: png, background: png },
+      {
+        garment: testPromptGarment(CatalogAudience.Women),
+        garmentImages: "panels",
+        model: { gender: ModelGender.Female, hasHijab: true },
+        pose: PoseName.FullBody,
+        background: BackgroundName.Outdoor,
+      },
+    );
+
+    const form = requests[0].init.body as FormData;
+    assert.equal(form.getAll("image[]").length, 8);
+    assert.equal(form.get("size"), GENERATION_SIZE);
+    assert.equal(form.get("quality"), "medium", "step 2 has its own quality");
+    const prompt = String(form.get("prompt"));
+    assert.match(prompt, /Image 3: the hoodie worn by a faceless figure/);
+    assert.match(prompt, /Images 4–6: the model/);
+    assert.match(prompt, /Image 7: the pose reference\. Image 8: the background\./);
+    assert.match(prompt, /Its main color is charcoal grey/);
+    assert.match(prompt, /headscarf \(hijab\) exactly as in her photos/);
+    assert.match(prompt, /a full-body shot/);
+    assert.equal(log.records[0].promptVersion, GENERATION_PROMPT_VERSION);
+    assert.equal(log.records[0].referenceType, "generation");
+  });
+
+  it("names a whole sheet as one image, and no headscarf without one", () => {
+    const prompt = generationPrompt({
+      garment: testPromptGarment(CatalogAudience.Men),
+      garmentImages: "sheet",
+      model: { gender: ModelGender.Male, hasHijab: null },
+      pose: PoseName.UpperBody,
+      background: BackgroundName.Studio,
+    });
+    assert.match(prompt, /Image 1: a reference sheet of the hoodie/);
+    assert.match(prompt, /Images 2–4: the model/);
+    assert.match(prompt, /a man wearing one men's hoodie/);
+    assert.doesNotMatch(prompt, /headscarf/);
   });
 
   it("fails the row when the photos are refused, and records why", async () => {

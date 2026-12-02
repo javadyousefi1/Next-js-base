@@ -11,6 +11,9 @@ import { Generation, GenerationInputs } from "../../entities/generation.entity";
 import { Model } from "../../entities/model.entity";
 import { Pose } from "../../entities/pose.entity";
 import { StorageService } from "../../services/storage/storage.service";
+import { AiUsageService } from "../ai-usage/ai-usage.service";
+import { panelKey, SHEET_PANELS } from "../catalog/catalog-sheet";
+import { CatalogView } from "../catalog/catalog.types";
 import { chargeCredits, readCreditSettings } from "../wallet/ledger";
 import { AdminListGenerationsDto } from "./dto/admin-list-generations.dto";
 import { CreateGenerationDto } from "./dto/create-generation.dto";
@@ -27,6 +30,7 @@ export class GenerationService {
     @InjectRepository(Pose) private readonly poses: Repository<Pose>,
     @InjectRepository(Background) private readonly backgrounds: Repository<Background>,
     private readonly storage: StorageService,
+    private readonly aiUsage: AiUsageService,
   ) {}
 
   /**
@@ -34,13 +38,19 @@ export class GenerationService {
    * charges the current generation cost and saves the request and its job. Not
    * enough credits: 402 and nothing is saved. The result arrives later through `detail`.
    */
-  async create(ownerId: string, dto: CreateGenerationDto) {
-    const inputs = await this.collectInputs(ownerId, dto);
+  async create(
+    ownerId: string,
+    dto: CreateGenerationDto,
+    { test = false }: { test?: boolean } = {},
+  ) {
+    const inputs = await this.collectInputs(ownerId, dto, test);
 
     const id = randomUUID();
     const { createdAt, cost } = await this.db.transaction(async (tx) => {
-      const { generationCost } = await readCreditSettings(tx);
-      await chargeCredits(tx, ownerId, generationCost, generationJobs.referenceType, id);
+      const generationCost = test ? 0 : (await readCreditSettings(tx)).generationCost;
+      if (!test) {
+        await chargeCredits(tx, ownerId, generationCost, generationJobs.referenceType, id);
+      }
       const { generatedMaps } = await tx.insert(Generation, {
         id,
         ownerId,
@@ -95,20 +105,41 @@ export class GenerationService {
     return paginated(data, total, pagination);
   }
 
-  /** Each choice must exist and be usable by this seller; returns their image keys. */
+  /** One generation of any seller, for the admin (e.g. to follow a test), with its AI totals. */
+  async adminDetail(id: string) {
+    const row = await this.generations.findOne({ where: { id }, relations: { owner: true } });
+    if (!row) throw new NotFoundException("Generation not found");
+    const totals = (await this.aiUsage.totalsFor(generationJobs.referenceType, [id])).get(id);
+    return {
+      ...(await this.toResponse(row)),
+      ownerId: row.ownerId,
+      ownerPhone: row.owner?.phone ?? null,
+      aiCalls: totals?.calls ?? 0,
+      aiCostUsd: totals?.costUsd ?? 0,
+      aiDurationMs: totals?.durationMs ?? 0,
+    };
+  }
+
+  /**
+   * Each choice must exist and be usable by this seller; returns their image keys. An
+   * admin's test may use any seller's catalog item and any model.
+   */
   private async collectInputs(
     ownerId: string,
     dto: CreateGenerationDto,
+    anyOwner: boolean,
   ): Promise<GenerationInputs> {
     const [item, model, pose, background] = await Promise.all([
-      this.catalog.findOneBy({ id: dto.catalogId, ownerId }),
+      this.catalog.findOneBy(anyOwner ? { id: dto.catalogId } : { id: dto.catalogId, ownerId }),
       this.models.findOne({
         select: { id: true, frontKey: true, leftKey: true, rightKey: true },
         // Shared models, or the seller's own.
-        where: [
-          { id: dto.modelId, creatorId: IsNull() },
-          { id: dto.modelId, creatorId: ownerId },
-        ],
+        where: anyOwner
+          ? { id: dto.modelId }
+          : [
+              { id: dto.modelId, creatorId: IsNull() },
+              { id: dto.modelId, creatorId: ownerId },
+            ],
       }),
       this.poses.findOne({ select: { id: true, imageKey: true }, where: { id: dto.poseId } }),
       this.backgrounds.findOne({
@@ -124,8 +155,16 @@ export class GenerationService {
       throw new ConflictException("The catalog item is not ready yet");
     }
 
+    const hasPanels = await this.storage.exists(panelKey(item.id, SHEET_PANELS[0]));
     return {
       garmentKey: item.resultKey,
+      ...(hasPanels && {
+        garmentPanelKeys: {
+          front: panelKey(item.id, CatalogView.Front),
+          back: panelKey(item.id, CatalogView.Back),
+          worn: panelKey(item.id, CatalogView.Worn),
+        },
+      }),
       modelKeys: { front: model.frontKey, left: model.leftKey, right: model.rightKey },
       poseKey: pose.imageKey,
       backgroundKey: background.imageKey,

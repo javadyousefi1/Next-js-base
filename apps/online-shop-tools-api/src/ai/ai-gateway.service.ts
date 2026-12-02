@@ -22,6 +22,10 @@ import {
   CATALOG_PROMPT_VERSION,
   CATALOG_SHEET_SIZE,
   catalogPrompt,
+  GENERATION_PROMPT_VERSION,
+  GENERATION_SIZE,
+  generationPrompt,
+  LookDescription,
   PromptGarment,
 } from "./prompts";
 import { generateLookStandIn, prepareGarmentStandIn } from "./stand-in-image-ai";
@@ -41,8 +45,8 @@ export interface GarmentPhoto {
 
 /** Everything step 2 sends to the AI. */
 export interface LookInputs {
-  /** The prepared garment image from step 1. */
-  garment: Buffer;
+  /** Step 1's result: its three panels (front, back, worn), or the whole sheet for older items. */
+  garment: Buffer[];
   /** The model's front, left and right photos. */
   model: Buffer[];
   pose: Buffer;
@@ -51,7 +55,10 @@ export interface LookInputs {
 
 interface OpenAiSettings {
   model: string;
+  /** Step 1 (catalog sheet). */
   quality: OpenAiQuality;
+  /** Step 2 (final picture). */
+  generationQuality: OpenAiQuality;
   moderation: "auto" | "low";
 }
 
@@ -132,12 +139,30 @@ export class AiGateway {
     });
   }
 
-  /** Step 2: the model wearing the garment, in the pose, on the background. Stand-in only for now. */
-  generateLook(task: AiTask, inputs: LookInputs): Promise<Buffer> {
-    const images = [inputs.garment, ...inputs.model, inputs.pose, inputs.background];
-    return this.run(task, standInCall("generation", "generation.look", images), async () => ({
-      image: await generateLookStandIn(inputs, this.grayscale),
-    }));
+  /** Step 2: the model wearing the garment, in the pose, on the background. */
+  async generateLook(task: AiTask, inputs: LookInputs, look: LookDescription): Promise<Buffer> {
+    const images = [...inputs.garment, ...inputs.model, inputs.pose, inputs.background];
+    if (!this.openAiSettings) {
+      return this.run(task, standInCall("generation", "generation.look", images), async () => ({
+        image: await generateLookStandIn({ ...inputs, garment: inputs.garment[0] }, this.grayscale),
+      }));
+    }
+    const names = [
+      ...inputs.garment.map((_, index) => `garment-${index + 1}`),
+      "model-front",
+      "model-left",
+      "model-right",
+      "pose",
+      "background",
+    ];
+    return this.editImage(task, this.openAiSettings, {
+      referenceType: "generation",
+      promptVersion: GENERATION_PROMPT_VERSION,
+      prompt: generationPrompt(look),
+      size: GENERATION_SIZE,
+      quality: this.openAiSettings.generationQuality,
+      images: await Promise.all(images.map((image, index) => toEditImage(names[index], image))),
+    });
   }
 
   /** One OpenAI image edit, recorded with everything the API answered. */
@@ -151,6 +176,8 @@ export class AiGateway {
       images: EditImage[];
       /** The output size: each prompt decides its own layout. */
       size: string;
+      /** Defaults to step 1's quality. */
+      quality?: OpenAiQuality;
     },
   ): Promise<Buffer> {
     const { referenceType, promptVersion, prompt, images, size } = input;
@@ -158,7 +185,7 @@ export class AiGateway {
       model: settings.model,
       prompt,
       images,
-      quality: settings.quality,
+      quality: input.quality ?? settings.quality,
       size,
       output_format: "webp",
       moderation: settings.moderation,
@@ -341,7 +368,7 @@ function emptyRecord() {
 }
 
 /** Upright (EXIF), at most MAX_INPUT_EDGE px, JPEG: a format the API accepts, with fewer tokens. */
-async function toEditImage(view: CatalogView, image: Buffer): Promise<EditImage> {
+async function toEditImage(name: string, image: Buffer): Promise<EditImage> {
   const data = await sharp(image, { failOn: "warning", limitInputPixels: MAX_IMAGE_PIXELS })
     .rotate()
     .resize({
@@ -353,7 +380,7 @@ async function toEditImage(view: CatalogView, image: Buffer): Promise<EditImage>
     .flatten({ background: "#ffffff" })
     .jpeg({ quality: 90 })
     .toBuffer();
-  return { name: `${view}.jpg`, type: "image/jpeg", data };
+  return { name: `${name}.jpg`, type: "image/jpeg", data };
 }
 
 /** Results are stored as WebP. Also proves the bytes are an image. */

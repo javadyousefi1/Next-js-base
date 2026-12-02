@@ -9,8 +9,10 @@ import { User } from "./user.entity";
 
 /** Storage keys of every input, copied when the request was made. */
 export interface GenerationInputs {
-  /** The catalog item's prepared garment image (step 1 result). */
+  /** The catalog item's prepared garment image (step 1 result: the reference sheet). */
   garmentKey: string;
+  /** The sheet's panels, cut by step 1. Absent for items made before the cut: the sheet is used. */
+  garmentPanelKeys?: { front: string; back: string; worn: string };
   modelKeys: { front: string; left: string; right: string };
   poseKey: string;
   backgroundKey: string;

@@ -1,3 +1,6 @@
+import { BackgroundName } from "../entities/background.entity";
+import { ModelGender } from "../entities/model.entity";
+import { PoseName } from "../entities/pose.entity";
 import { CatalogAudience, CatalogView } from "../modules/catalog/catalog.types";
 import {
   CatalogGarment,
@@ -77,5 +80,108 @@ export function catalogPrompt(views: CatalogView[], garment: PromptGarment): str
     "Remove: the original people, backgrounds, other objects, watermarks and any text that is not on the garment.",
     "Use every photo for details hidden or unclear in the others. If no photo shows the back, draw a plain back that matches the front's color and fabric, without inventing prints or logos. Do not invent details, accessories or decorations that are not in the photos.",
     "Soft, even studio lighting with a faint natural shadow. Each panel shows its whole garment centered, with a small margin.",
+  ].join("\n");
+}
+
+// ── Step 2: the final picture ────────────────────────────────────────────────────────
+
+/** Prompt version of step 2 (the final picture). Change the text → bump it. */
+export const GENERATION_PROMPT_VERSION = "generation-v1";
+
+/** A portrait fashion photo. */
+export const GENERATION_SIZE = "1024x1536";
+
+/** What the prompt knows about one final picture, besides the images themselves. */
+export interface LookDescription {
+  garment: PromptGarment;
+  /** `panels`: front, back and worn as three images; `sheet`: the three in one image (older items). */
+  garmentImages: "panels" | "sheet";
+  model: { gender: ModelGender | null; hasHijab: boolean | null };
+  pose: PoseName;
+  background: BackgroundName;
+}
+
+const FRAMING: Record<PoseName, string> = {
+  [PoseName.FullBody]:
+    "a full-body shot: the whole person from the head to the shoes, both feet on the ground, with a little space above the head and below the feet",
+  [PoseName.MidBody]: "a three-quarter shot: from the top of the head to the mid-thigh",
+  [PoseName.UpperBody]: "a waist-up shot: from the top of the head to just below the waist",
+  [PoseName.LowerBody]: "a lower-body shot: from the waist to the shoes",
+};
+
+const SETTING: Record<BackgroundName, string> = {
+  [BackgroundName.Studio]:
+    "a professional photo studio, lit with a soft, even key light and a gentle fill",
+  [BackgroundName.Indoor]:
+    "an indoor location, lit consistently with the room's own windows and lamps",
+  [BackgroundName.Outdoor]:
+    "an outdoor location, in natural daylight consistent with the sun and sky of the scene",
+};
+
+/** What the model wears besides the item: plain pieces that never compete with it. */
+const LOOK_CLOTHES: Record<GarmentCategory, string> = {
+  [GarmentCategory.Top]:
+    "plain, well-fitting trousers or jeans in a neutral color that suits the item, and plain shoes",
+  [GarmentCategory.Outerwear]:
+    "a plain top under it, plain neutral trousers that suit the item, and plain shoes",
+  [GarmentCategory.Bottom]:
+    "a plain fitted top in a neutral color that suits the item (tucked in only if the item has a waist to show), and plain shoes",
+  [GarmentCategory.FullBody]: "plain shoes that suit the item",
+};
+
+/** How the prompt names the model. */
+function modelNoun({ gender }: LookDescription["model"]): string {
+  if (gender === ModelGender.Female) return "a woman";
+  if (gender === ModelGender.Male) return "a man";
+  return "the model";
+}
+
+/**
+ * Step 2: the model wearing the catalog item, in the pose, on the background — a photo
+ * for the item's product page. The item must stay exactly as in step 1's reference and
+ * the model exactly the person in her photos; the pose and background only lend their
+ * body position and place.
+ */
+export function generationPrompt(look: LookDescription): string {
+  const { garment, model } = look;
+  const type = GARMENT_TYPES[garment.garmentType];
+  const item = type.prompt;
+  const material = GARMENT_MATERIALS[garment.material];
+  const owner = AUDIENCE[garment.audience].owner;
+  const hijab = model.gender === ModelGender.Female && model.hasHijab === true;
+
+  const garmentCount = look.garmentImages === "panels" ? 3 : 1;
+  const [modelFrom, pose, background] = [garmentCount + 1, garmentCount + 4, garmentCount + 5];
+  const garmentRoles =
+    look.garmentImages === "panels"
+      ? `Image 1: the ${item} from the front. Image 2: the ${item} from the back. Image 3: the ${item} worn by a faceless figure, to show how it fits (ignore that figure).`
+      : `Image 1: a reference sheet of the ${item}: its front, its back, and the ${item} worn by a faceless figure to show how it fits (ignore that figure).`;
+
+  return [
+    `A professional e-commerce fashion photo for an online clothing store: ${modelNoun(model)} wearing one ${owner} ${item}, for that ${item}'s product page.`,
+    `The input images, in order. ${garmentRoles} Images ${modelFrom}–${modelFrom + 2}: the model, from the front, the left and the right: the person to photograph. Image ${pose}: the pose reference. Image ${background}: the background.`,
+
+    `THE ITEM — the most important part: it is what the store sells. The model wears exactly this ${item}.` +
+      (material ? ` Its fabric is ${material}.` : "") +
+      colorLine(garment.color),
+    `Keep every detail exactly as in its images: the color and shade, the fabric with its texture and sheen, prints and patterns (their scale, position and direction), logos and their position, buttons, zippers, pockets, seams, stitching and trims, the neckline or collar, the sleeve and hem length, and the fit and silhouette (an oversized item stays oversized, a cropped one stays cropped). Do not redesign, simplify, recolor or add anything to it.`,
+    "Text on the item is only as readable as in its images: never invent letters or words.",
+    "It drapes, folds and stretches naturally with the pose and with gravity, with realistic creases where the body bends, and sits on the body as in the worn reference (shoulder seams on the shoulders, the hem at the same height).",
+    "The whole item is visible: if the pose's framing would cut it off, widen the shot just enough to show all of it.",
+
+    `THE MODEL. The person is exactly the model of images ${modelFrom}–${modelFrom + 2}: the same face and facial features, skin tone, eyebrows, hair (color, length, texture and style), body type and proportions — recognizably the same person. Do not beautify, slim, reshape, change the age or ethnicity, or add makeup that is not in the photos.`,
+    ...(hijab
+      ? [
+          "She wears her headscarf (hijab) exactly as in her photos — the same color, fabric and way of tying — covering all her hair and her neck; no hair shows. It stays like this whatever the item's collar or hood.",
+        ]
+      : []),
+    "Natural, realistic skin with visible texture (not plastic or airbrushed), realistic hands with five fingers each, a calm, natural expression.",
+    `Besides the item the model wears ${LOOK_CLOTHES[type.category]}: nothing with logos, prints or strong colors that would compete with the item. No bag, hat, sunglasses, belt, watch or jewelry${hijab ? " (the headscarf stays)" : ""}.`,
+
+    `THE POSE. From image ${pose} take only the body pose — the position of the head, torso, arms, hands and legs, where the weight rests, the angle to the camera — and use ${FRAMING[look.pose]}. Take nothing else from it: not that person's face, body, hair, clothes or background.`,
+
+    `THE BACKGROUND. Place the model in the scene of image ${background}, ${SETTING[look.background]}. Keep the scene as it is: no new objects or people. The model truly stands in it: light from the same direction and of the same color temperature as the scene, realistic contact shadows on the ground, correct perspective, horizon and scale for a real person there. The background slightly softer than the model (a shallow depth of field, as with an 85 mm lens), the model and the item tack-sharp.`,
+
+    "A real photograph, not an illustration or a 3D render: true-to-life colors without filters (the item's color unchanged by the scene's light), fine detail in the fabric. Exactly one person. A vertical photo with the model centered. No text, watermark, logo, frame or border added to the image.",
   ].join("\n");
 }

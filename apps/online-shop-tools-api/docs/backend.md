@@ -250,9 +250,10 @@ pauses every worker for the provider's retry delay.
 Sharp, free; development converts its results to grayscale (`CATALOG_GRAYSCALE=false`
 disables it). `openai` sends step 1 (catalog) to OpenAI's `POST /images/edits`
 (`src/ai/openai-images.client.ts`, plain `fetch`, no SDK retries) with the versioned
-prompt in `src/ai/prompts.ts`; step 2 still uses the stand-in. Settings:
+prompts in `src/ai/prompts.ts` (`catalog-v*`, `generation-v*`) for both steps. Settings:
 `OPENAI_API_KEY`, `OPENAI_BASE_URL` (a relay outside Iran, which the API refuses),
-`OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY` (default `gpt-image-2` at `low`: the
+`OPENAI_IMAGE_MODEL`, `OPENAI_GENERATION_QUALITY` (step 2, default `medium`: a face at
+`low` looks artificial), `OPENAI_IMAGE_QUALITY` (step 1, default `gpt-image-2` at `low`: the
 cheapest setting that kept the item's details in our tests, `docs/openai-image-api.fa.md`
 §8), `OPENAI_IMAGE_MODERATION` (the output
 size belongs to each prompt's layout: `CATALOG_SHEET_SIZE`).
@@ -280,6 +281,18 @@ white gaps between them; the worker then cuts the sheet into its three panels
 `derived`), so a stored result means its panels are stored too. The detail endpoints
 (`GET /api/catalog/:id`, `GET /admin/catalog-items/:id`) add `panels` (signed URLs,
 or `null` before completion and for items made before the cut).
+
+**Step 2's output** (`generation-v1`, `1024x1536` portrait) is the product-page photo:
+the model wearing the item, in the pose, on the background. It sends 8 images, in this
+order and each named in the prompt: the item's three panels (front, back, worn; older
+items without panels send the whole sheet as one), the model's front, left and right
+photos, the pose and the background. The prompt is ordered by priority: the item exactly
+as in its references (color with its hex, fabric, details, fit, no invented text), the
+model exactly the same person (no beautifying; her hijab kept as in her photos), only the
+body position and framing from the pose (`PoseName` → full body, three-quarter, waist-up,
+lower body), and the scene from the background with matching light and contact shadows.
+The admin tries it for free with `POST /admin/generations/test` (any seller's completed
+item, any model) and follows it with `GET /admin/generations/:id` (with AI totals).
 
 **Every call is recorded** in `ai_calls` (`AiCallLog`), succeeded or not: the
 reference (`catalog_item`/`generation` + ID, attempt, deferral), provider, model,
