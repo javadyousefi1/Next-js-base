@@ -123,11 +123,15 @@ MinIO URL (5 minutes), not a private-image path — never route it through `/api
   AI call the backend recorded: summary cards (cost, tokens, duration avg/p95/max), a table filtered
   by status/reference type/ID/provider/model/date, and a details dialog (prompt, every token count,
   request ID, rate-limit headers, response body). `ai-call-format.ts` holds the number formatting.
-- `/catalog-test`: `features/catalog-test` — upload front/back/worn photos to
+- `/catalog-test`: `features/catalog-test` — pick the audience, category → garment type and
+  material, upload front/back/worn photos to
   `POST /admin/catalog-items/test` (through `/api/upload`; free, no credits charged), then follow the
   item via `?item=` (`GET /admin/catalog-items/:id`, polled every 3 s while pending) next to its AI
   calls (`useAiCallsListQuery({ referenceId })`). Test items are the admin's own and also show in
-  `/catalog-items`.
+  `/catalog-items`. The result is one landscape reference sheet (front, back, worn).
+- Garment types and materials: `features/catalog-items/schemas/garment.ts` mirrors the backend's
+  fixed lists (`src/modules/catalog/garment.ts`) — add a key in both, plus its label in
+  `messages/fa.json` → `Garment`. A key the panel does not know yet reads as `null` (`.catch`).
 
 ## Dashboard
 

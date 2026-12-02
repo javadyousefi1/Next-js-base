@@ -4,21 +4,27 @@ import {
   catalogAudienceSchema,
   type CatalogItem,
 } from "@/features/catalog-items/schemas/catalog-item.schema";
+import { GARMENT_MATERIALS, GARMENT_TYPE_KEYS } from "@/features/catalog-items/schemas/garment";
 
 export const CATALOG_VIEWS = ["front", "back", "worn"] as const;
 export type CatalogView = (typeof CATALOG_VIEWS)[number];
 export type CatalogAudience = CatalogItem["audience"];
 
-/** The test form: an audience and at least one of the three photos. */
+/** The test form: audience, garment type and material, and at least one of the three photos. */
 export const catalogTestInputSchema = z
   .object({
     audience: catalogAudienceSchema,
+    garmentType: z.enum(GARMENT_TYPE_KEYS, { error: "garmentTypeRequired" }),
+    material: z.enum(GARMENT_MATERIALS, { error: "materialRequired" }),
     front: z.instanceof(File).nullable(),
     back: z.instanceof(File).nullable(),
     worn: z.instanceof(File).nullable(),
   })
   .refine((input) => Boolean(input.front || input.back || input.worn), {
     error: "imageRequired",
+    path: ["photos"],
+    // Report missing photos together with the other fields' problems, not only after them.
+    when: () => true,
   });
 export type CatalogTestInput = z.infer<typeof catalogTestInputSchema>;
 
@@ -26,6 +32,8 @@ export type CatalogTestInput = z.infer<typeof catalogTestInputSchema>;
 export type CatalogTestItem = {
   id: string;
   audience: CatalogAudience;
+  garmentType: CatalogItem["garmentType"];
+  material: CatalogItem["material"];
   status: CatalogItem["status"];
   resultUrl: string | null;
   failureReason: string | null;

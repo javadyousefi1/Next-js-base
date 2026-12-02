@@ -18,6 +18,7 @@ const STATUS_VARIANT = {
 
 export function useCatalogItemsColumns(): DataTableColumn<CatalogItem>[] {
   const t = useTranslations("CatalogItems");
+  const tGarment = useTranslations("Garment");
 
   return [
     {
@@ -28,10 +29,10 @@ export function useCatalogItemsColumns(): DataTableColumn<CatalogItem>[] {
           <Image
             src={row.resultUrl}
             alt=""
-            width={48}
+            width={72}
             height={48}
             unoptimized
-            className="size-12 rounded object-cover"
+            className="h-12 w-18 rounded bg-white object-contain"
           />
         ) : (
           "—"
@@ -50,6 +51,19 @@ export function useCatalogItemsColumns(): DataTableColumn<CatalogItem>[] {
       id: "audience",
       header: t("columns.audience"),
       cell: (row) => t(`audiences.${row.audience}`),
+    },
+    {
+      id: "garment",
+      header: t("columns.garment"),
+      cell: (row) =>
+        row.garmentType
+          ? [
+              tGarment(`types.${row.garmentType}`),
+              row.material && tGarment(`materials.${row.material}`),
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "—",
     },
     {
       id: "status",

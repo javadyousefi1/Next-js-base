@@ -14,16 +14,25 @@ import {
   type CatalogAudience,
   type CatalogView,
 } from "../schemas/catalog-test.schema";
+import { useGarmentFields } from "./use-garment-fields";
+
+/** The message shown under each field the schema rejects. */
+const ERROR_KEYS = {
+  garmentType: "form.garmentTypeRequired",
+  material: "form.materialRequired",
+  photos: "form.imageRequired",
+} as const;
 
 /**
- * The test form: audience + up to three photos (front, back, worn). Submitting sends a free test
- * item to the real worker and AI, then follows it through `?item=`.
+ * The test form: audience, garment type and material, and up to three photos (front, back, worn).
+ * Submitting sends a free test item to the real worker and AI, then follows it through `?item=`.
  */
 export function useCatalogTestForm() {
   const t = useTranslations("CatalogTest");
   const tAudience = useTranslations("CatalogItems.audiences");
   const [, setQuery] = useQueryStates(catalogTestSearchParams);
   const [audience, setAudience] = useState<CatalogAudience>(CATALOG_AUDIENCES[0]);
+  const garment = useGarmentFields();
   const [photos, setPhotos] = useState<Record<CatalogView, File | null>>({
     front: null,
     back: null,
@@ -32,27 +41,43 @@ export function useCatalogTestForm() {
   const [touched, setTouched] = useState(false);
   const create = useCreateCatalogTestMutation();
 
-  const input = { audience, ...photos };
-  const valid = catalogTestInputSchema.safeParse(input).success;
+  const parsed = catalogTestInputSchema.safeParse({
+    audience,
+    garmentType: garment.garmentType,
+    material: garment.material,
+    ...photos,
+  });
+  // A field's message, once the admin tried to submit and that field has a problem.
+  const errorOf = (field: keyof typeof ERROR_KEYS) =>
+    touched && parsed.error?.issues.some(({ path }) => path[0] === field)
+      ? t(ERROR_KEYS[field])
+      : undefined;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setTouched(true);
-    if (!valid) return;
-    create.mutate(input, { onSuccess: ({ id }) => void setQuery({ item: id }) });
+    if (!parsed.success) return;
+    create.mutate(parsed.data, { onSuccess: ({ id }) => void setQuery({ item: id }) });
   };
 
   return {
     audiences: CATALOG_AUDIENCES.map((value) => ({ value, label: tAudience(value) })),
     audience,
     setAudience,
+    garment,
     views: CATALOG_VIEWS.map((view) => ({
       view,
       label: t(`views.${view}`),
+      /** The chosen photo's name, shown in its drop box; the prompt otherwise. */
+      title: photos[view]?.name ?? t("form.dropImage"),
       onFiles: (files: File[]) =>
         setPhotos((current) => ({ ...current, [view]: files[0] ?? null })),
     })),
-    photosError: touched && !valid ? t("form.imageRequired") : undefined,
+    errors: {
+      garmentType: errorOf("garmentType"),
+      material: errorOf("material"),
+      photos: errorOf("photos"),
+    },
     formError: create.error ? t("form.error", { message: create.error.message }) : null,
     isSubmitting: create.isPending,
     onSubmit: submit,

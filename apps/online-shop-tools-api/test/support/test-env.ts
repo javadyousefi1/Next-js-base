@@ -9,6 +9,8 @@ import { OpenAiImages } from "../../src/ai/openai-images.client";
 import { databaseConfig } from "../../src/config/database.config";
 import { ENTITIES } from "../../src/entities";
 import { uploadRetry } from "../../src/jobs/produce-image";
+import { CatalogAudience } from "../../src/modules/catalog/catalog.types";
+import { CatalogGarment } from "../../src/modules/catalog/garment";
 
 // Upload retries wait 13 s in production; tests must not.
 uploadRetry.delaysMs = [0, 0];
@@ -107,6 +109,11 @@ export class FakeStorage {
 }
 
 /** A small solid PNG. */
+/** A catalog item's garment fields: a teddy hoodie unless a test needs another audience. */
+export function testGarment(audience = CatalogAudience.Women): CatalogGarment {
+  return { audience, garmentType: "hoodie", material: "teddy" };
+}
+
 export function testPng(width = 64, height = 32, background = "red"): Promise<Buffer> {
   return sharp({ create: { width, height, channels: 3, background } })
     .png()

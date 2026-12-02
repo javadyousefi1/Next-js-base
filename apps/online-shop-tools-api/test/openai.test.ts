@@ -15,9 +15,9 @@ import {
   OpenAiNetworkError,
 } from "../src/ai/openai-images.client";
 import { estimateCostUsd } from "../src/ai/openai-pricing";
-import { CATALOG_PROMPT_VERSION } from "../src/ai/prompts";
+import { CATALOG_PROMPT_VERSION, CATALOG_SHEET_SIZE } from "../src/ai/prompts";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
-import { FakeAiCallLog, testConfig, testPng } from "./support/test-env";
+import { FakeAiCallLog, testConfig, testGarment, testPng } from "./support/test-env";
 
 Logger.overrideLogger(false);
 
@@ -246,7 +246,7 @@ describe("AI gateway with OpenAI", () => {
       json(200, { created: 1, data: [{ b64_json: b64 }], usage: USAGE }, { "x-request-id": "r1" }),
     );
     const { ai, calls, log } = gateway(fetchFn);
-    const image = await ai.prepareGarment(task, await photos(), CatalogAudience.Women);
+    const image = await ai.prepareGarment(task, await photos(), testGarment(CatalogAudience.Women));
 
     assert.deepEqual(image, Buffer.from(b64, "base64"));
     assert.deepEqual(calls, ["acquire", "release"]);
@@ -266,7 +266,14 @@ describe("AI gateway with OpenAI", () => {
       String(form.get("prompt")),
       /Image 1: the garment from the front\. Image 2: the garment worn/,
     );
-    assert.match(String(form.get("prompt")), /a women's garment/);
+    const prompt = String(form.get("prompt"));
+    assert.match(
+      prompt,
+      /one women's hoodie for an online clothing catalog\. Its fabric is plush teddy fleece/,
+    );
+    assert.match(prompt, /The item is ONLY this hoodie\./);
+    assert.match(prompt, /worn by an adult woman .* plain black straight trousers/);
+    assert.equal(form.get("size"), CATALOG_SHEET_SIZE, "three panels side by side: landscape");
 
     const [record] = log.records;
     assert.equal(record.status, "succeeded");
@@ -303,7 +310,7 @@ describe("AI gateway with OpenAI", () => {
     );
     const { ai, calls, log } = gateway(fetchFn);
     await assert.rejects(
-      ai.prepareGarment(task, await photos(), CatalogAudience.Men),
+      ai.prepareGarment(task, await photos(), testGarment(CatalogAudience.Men)),
       AiUnavailableError,
     );
     assert.deepEqual(calls, ["acquire", "pause 12s", "release"]);
@@ -324,7 +331,7 @@ describe("AI gateway with OpenAI", () => {
     );
     const { ai, log } = gateway(fetchFn);
     await assert.rejects(
-      ai.prepareGarment(task, await photos(), CatalogAudience.Girls),
+      ai.prepareGarment(task, await photos(), testGarment(CatalogAudience.Girls)),
       (error: unknown) =>
         !(error instanceof AiUnavailableError) && /safety system refused/.test(String(error)),
     );
@@ -345,7 +352,7 @@ describe("AI gateway with OpenAI", () => {
     );
     const { ai, log } = gateway(fetchFn, 50);
     await assert.rejects(
-      ai.prepareGarment(task, await photos(), CatalogAudience.Boys),
+      ai.prepareGarment(task, await photos(), testGarment(CatalogAudience.Boys)),
       /timed out/,
     );
     assert.ok(aborted, "the HTTP request itself is cancelled");

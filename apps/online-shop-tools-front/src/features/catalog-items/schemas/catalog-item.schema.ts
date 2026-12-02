@@ -1,6 +1,8 @@
 import { PAGE_SIZES } from "@repo/table/search-params";
 import { z } from "zod";
 
+import type { GarmentMaterial, GarmentType } from "./garment";
+
 export const JOB_STATUSES = ["queued", "retrying", "completed", "failed"] as const;
 export const jobStatusSchema = z.enum(JOB_STATUSES);
 
@@ -12,6 +14,9 @@ export type CatalogItem = {
   ownerId: string;
   ownerPhone: string | null;
   audience: (typeof CATALOG_AUDIENCES)[number];
+  /** Null only on items created before garment types existed. */
+  garmentType: GarmentType | null;
+  material: GarmentMaterial | null;
   status: (typeof JOB_STATUSES)[number];
   resultUrl: string | null;
   failureReason: string | null;

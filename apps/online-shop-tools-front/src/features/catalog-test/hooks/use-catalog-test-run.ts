@@ -24,6 +24,7 @@ export function useCatalogTestRun() {
   const t = useTranslations("CatalogTest");
   const tStatus = useTranslations("CatalogItems.statuses");
   const tAiStatus = useTranslations("AiCalls.statuses");
+  const tGarment = useTranslations("Garment");
   const [{ item: id }, setQuery] = useQueryStates(catalogTestSearchParams);
   const item = useCatalogTestItemQuery(id);
   const calls = useAiCallsListQuery(
@@ -62,6 +63,14 @@ export function useCatalogTestRun() {
     loadError: item.error ? t("run.loadError", { message: item.error.message }) : null,
     pending,
     status: data ? tStatus(data.status) : null,
+    garment: data?.garmentType
+      ? [
+          tGarment(`types.${data.garmentType}`),
+          data.material && tGarment(`materials.${data.material}`),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : null,
     statusVariant: badgeVariant(data?.status, pending),
     failureReason: data?.failureReason ?? null,
     resultUrl: data?.resultUrl ?? null,

@@ -11,6 +11,7 @@ import {
 
 import { JobRow } from "../jobs/job-row";
 import { CatalogAudience } from "../modules/catalog/catalog.types";
+import { GarmentMaterial, GarmentType } from "../modules/catalog/garment";
 import { CatalogImage } from "./catalog-image.entity";
 import { User } from "./user.entity";
 
@@ -40,6 +41,16 @@ export class CatalogItem extends JobRow {
 
   @Column({ type: "varchar", length: 10 })
   audience: CatalogAudience;
+
+  /**
+   * What the item is and its fabric (`garment.ts`), for the prompt. Null only on items
+   * created before they existed. No CHECK: the lists live in code and will grow.
+   */
+  @Column({ name: "garment_type", type: "varchar", length: 30, nullable: true })
+  garmentType: GarmentType | null;
+
+  @Column({ type: "varchar", length: 30, nullable: true })
+  material: GarmentMaterial | null;
 
   @OneToMany(() => CatalogImage, (image) => image.catalog)
   images: CatalogImage[];

@@ -5,6 +5,7 @@ import {
   catalogAudienceSchema,
   jobStatusSchema,
 } from "@/features/catalog-items/schemas/catalog-item.schema";
+import { garmentMaterialSchema, garmentTypeSchema } from "@/features/catalog-items/schemas/garment";
 import { envelope } from "@/lib/backend-envelope";
 import { bffClient } from "@/lib/http/client";
 import { useApiMutation, useApiQuery } from "@/lib/query/api-hooks";
@@ -22,10 +23,12 @@ import {
 export const CATALOG_TEST_ENDPOINT = "/admin/catalog-items/test";
 export const ADMIN_CATALOG_ITEM_ENDPOINT = (id: string) => `/admin/catalog-items/${id}`;
 
-function toUploadForm({ audience, ...photos }: CatalogTestInput): FormData {
+function toUploadForm({ audience, garmentType, material, ...photos }: CatalogTestInput): FormData {
   const form = new FormData();
   form.append("endpoint", CATALOG_TEST_ENDPOINT);
   form.append("audience", audience);
+  form.append("garmentType", garmentType);
+  form.append("material", material);
   for (const view of CATALOG_VIEWS) {
     const file = photos[view];
     if (file) form.append(view, file, file.name);
@@ -39,6 +42,8 @@ const backendItemSchema = z
   .object({
     id: z.string(),
     audience: catalogAudienceSchema,
+    garmentType: garmentTypeSchema,
+    material: garmentMaterialSchema,
     status: jobStatusSchema,
     resultUrl: z.string().nullable(),
     failureReason: z.string().nullable(),

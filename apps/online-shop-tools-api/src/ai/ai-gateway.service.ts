@@ -6,7 +6,8 @@ import sharp = require("sharp");
 
 import { MAX_IMAGE_PIXELS } from "../common/helpers/validate-image";
 import { AiProvider, OpenAiQuality } from "../config/configuration";
-import { CatalogAudience, CatalogView } from "../modules/catalog/catalog.types";
+import { CatalogView } from "../modules/catalog/catalog.types";
+import { CatalogGarment } from "../modules/catalog/garment";
 import { AiRateLimitedError, AiTimeoutError, classifyAiFailure } from "./ai-call-failure";
 import { AiCallLog, AiCallRecord } from "./ai-call-log.service";
 import { AiLimiter, AiUnavailableError } from "./ai-limiter.service";
@@ -18,7 +19,7 @@ import {
   OpenAiImages,
 } from "./openai-images.client";
 import { billedTokens, estimateCostUsd, priceFor } from "./openai-pricing";
-import { CATALOG_PROMPT_VERSION, catalogPrompt } from "./prompts";
+import { CATALOG_PROMPT_VERSION, CATALOG_SHEET_SIZE, catalogPrompt } from "./prompts";
 import { generateLookStandIn, prepareGarmentStandIn } from "./stand-in-image-ai";
 
 /** Identifies one job run, for logs, the ai_calls record and test faults. */
@@ -47,7 +48,6 @@ export interface LookInputs {
 interface OpenAiSettings {
   model: string;
   quality: OpenAiQuality;
-  size: string;
   moderation: "auto" | "low";
 }
 
@@ -100,11 +100,11 @@ export class AiGateway {
     this.fake = config.getOrThrow("fakeAi");
   }
 
-  /** Step 1: one clean front product photo of a catalog item, from its photos (front, back, worn). */
+  /** Step 1: one reference sheet (front, back, worn) of a catalog item, from its photos. */
   async prepareGarment(
     task: AiTask,
     photos: GarmentPhoto[],
-    audience: CatalogAudience,
+    garment: CatalogGarment,
   ): Promise<Buffer> {
     if (!this.openAiSettings) {
       const images = photos.map(({ image }) => image);
@@ -117,8 +117,9 @@ export class AiGateway {
       promptVersion: CATALOG_PROMPT_VERSION,
       prompt: catalogPrompt(
         photos.map(({ view }) => view),
-        audience,
+        garment,
       ),
+      size: CATALOG_SHEET_SIZE,
       images: await Promise.all(photos.map(({ view, image }) => toEditImage(view, image))),
     });
   }
@@ -135,15 +136,22 @@ export class AiGateway {
   private editImage(
     task: AiTask,
     settings: OpenAiSettings,
-    input: { referenceType: string; promptVersion: string; prompt: string; images: EditImage[] },
+    input: {
+      referenceType: string;
+      promptVersion: string;
+      prompt: string;
+      images: EditImage[];
+      /** The output size: each prompt decides its own layout. */
+      size: string;
+    },
   ): Promise<Buffer> {
-    const { referenceType, promptVersion, prompt, images } = input;
+    const { referenceType, promptVersion, prompt, images, size } = input;
     const request: ImageEditRequest = {
       model: settings.model,
       prompt,
       images,
       quality: settings.quality,
-      size: settings.size,
+      size,
       output_format: "webp",
       moderation: settings.moderation,
       n: 1,

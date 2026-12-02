@@ -20,6 +20,7 @@ import {
   openTestDatabase,
   skipWithoutTestDatabase,
   testConfig,
+  testGarment,
   testPng,
 } from "./support/test-env";
 
@@ -136,7 +137,7 @@ describe("credits (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
     const catalog = new CatalogService(db, null as never, storage as never, null as never);
     const png = await testPng();
     await assert.rejects(
-      catalog.create(userId, CatalogAudience.Men, { front: [{ buffer: png }] }),
+      catalog.create(userId, testGarment(CatalogAudience.Men), { front: [{ buffer: png }] }),
       {
         status: 402,
       },
@@ -144,7 +145,9 @@ describe("credits (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
     assert.equal(storage.objects.size, 0, "nothing uploaded");
 
     await credit(5);
-    const item = await catalog.create(userId, CatalogAudience.Men, { front: [{ buffer: png }] });
+    const item = await catalog.create(userId, testGarment(CatalogAudience.Men), {
+      front: [{ buffer: png }],
+    });
     assert.equal(item.creditsCharged, 5);
     assert.equal(await balance(), 0);
   });

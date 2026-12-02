@@ -1,8 +1,46 @@
-import { IsEnum } from "class-validator";
+import { FileFieldsInterceptor } from "@nestjs/platform-express";
+import { IsEnum, IsIn } from "class-validator";
 
-import { CatalogAudience } from "../catalog.types";
+import { imageUploadLimits } from "../../../common/helpers/validate-image";
+import { CATALOG_VIEWS, CatalogAudience } from "../catalog.types";
+import {
+  CatalogGarment,
+  GARMENT_MATERIAL_KEYS,
+  GARMENT_TYPE_KEYS,
+  GarmentMaterial,
+  GarmentType,
+} from "../garment";
 
-export class CreateCatalogDto {
+/** The multipart fields of a new catalog item (the photos come as files). */
+export class CreateCatalogDto implements CatalogGarment {
   @IsEnum(CatalogAudience)
   audience: CatalogAudience;
+
+  @IsIn(GARMENT_TYPE_KEYS)
+  garmentType: GarmentType;
+
+  @IsIn(GARMENT_MATERIAL_KEYS)
+  material: GarmentMaterial;
 }
+
+/** Swagger: the multipart body of `POST /api/catalog` and `POST /admin/catalog-items/test`. */
+export const CREATE_CATALOG_BODY = {
+  schema: {
+    type: "object",
+    required: ["audience", "garmentType", "material"] satisfies (keyof CreateCatalogDto)[],
+    properties: {
+      audience: { type: "string", enum: Object.values(CatalogAudience) },
+      garmentType: { type: "string", enum: GARMENT_TYPE_KEYS },
+      material: { type: "string", enum: GARMENT_MATERIAL_KEYS },
+      ...Object.fromEntries(
+        CATALOG_VIEWS.map((view) => [view, { type: "string", format: "binary" }]),
+      ),
+    },
+  },
+};
+
+/** One file per view and exactly the DTO's text fields (multer rejects anything more). */
+export const CatalogUploadInterceptor = FileFieldsInterceptor(
+  CATALOG_VIEWS.map((name) => ({ name, maxCount: 1 })),
+  imageUploadLimits(CATALOG_VIEWS.length, CREATE_CATALOG_BODY.schema.required.length),
+);

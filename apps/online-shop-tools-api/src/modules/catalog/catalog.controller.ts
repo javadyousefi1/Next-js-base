@@ -10,16 +10,18 @@ import {
   UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
-import { FileFieldsInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from "@nestjs/swagger";
 
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { PaginationDto } from "../../common/dto/pagination.dto";
 import { JwtGuard } from "../../common/guards/jwt.guard";
-import { imageUploadLimits } from "../../common/helpers/validate-image";
 import { CatalogService } from "./catalog.service";
-import { CATALOG_VIEWS, CatalogAudience, CatalogUploads } from "./catalog.types";
-import { CreateCatalogDto } from "./dto/create-catalog.dto";
+import { CatalogUploads } from "./catalog.types";
+import {
+  CatalogUploadInterceptor,
+  CREATE_CATALOG_BODY,
+  CreateCatalogDto,
+} from "./dto/create-catalog.dto";
 
 @ApiTags("Catalog")
 @ApiBearerAuth()
@@ -30,30 +32,14 @@ export class CatalogController {
 
   @Post()
   @ApiConsumes("multipart/form-data")
-  @ApiBody({
-    schema: {
-      type: "object",
-      required: ["audience"],
-      properties: {
-        audience: { type: "string", enum: Object.values(CatalogAudience) },
-        ...Object.fromEntries(
-          CATALOG_VIEWS.map((view) => [view, { type: "string", format: "binary" }]),
-        ),
-      },
-    },
-  })
-  @UseInterceptors(
-    FileFieldsInterceptor(
-      CATALOG_VIEWS.map((name) => ({ name, maxCount: 1 })),
-      imageUploadLimits(CATALOG_VIEWS.length, 1),
-    ),
-  )
+  @ApiBody(CREATE_CATALOG_BODY)
+  @UseInterceptors(CatalogUploadInterceptor)
   create(
     @CurrentUser("id") ownerId: string,
     @Body() dto: CreateCatalogDto,
     @UploadedFiles() files: CatalogUploads,
   ) {
-    return this.catalog.create(ownerId, dto.audience, files);
+    return this.catalog.create(ownerId, dto, files);
   }
 
   @Get()

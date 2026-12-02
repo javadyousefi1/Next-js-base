@@ -1,10 +1,19 @@
 import { CatalogAudience, CatalogView } from "../modules/catalog/catalog.types";
+import {
+  CatalogGarment,
+  GARMENT_MATERIALS,
+  GARMENT_TYPES,
+  GarmentCategory,
+} from "../modules/catalog/garment";
 
 /**
  * Prompts sent to the image model. Change the text → bump the version: every
  * ai_calls row stores the version and the full prompt, so results stay comparable.
  */
-export const CATALOG_PROMPT_VERSION = "catalog-v1";
+export const CATALOG_PROMPT_VERSION = "catalog-v2";
+
+/** The catalog sheet's three panels side by side: landscape. */
+export const CATALOG_SHEET_SIZE = "1536x1024";
 
 const VIEW_ROLES: Record<CatalogView, string> = {
   [CatalogView.Front]: "the garment from the front",
@@ -12,22 +21,45 @@ const VIEW_ROLES: Record<CatalogView, string> = {
   [CatalogView.Worn]: "the garment worn by a person",
 };
 
-const AUDIENCE: Record<CatalogAudience, string> = {
-  [CatalogAudience.Women]: "a women's",
-  [CatalogAudience.Men]: "a men's",
-  [CatalogAudience.Girls]: "a girls'",
-  [CatalogAudience.Boys]: "a boys'",
+const AUDIENCE: Record<CatalogAudience, { owner: string; figure: string }> = {
+  [CatalogAudience.Women]: { owner: "women's", figure: "an adult woman" },
+  [CatalogAudience.Men]: { owner: "men's", figure: "an adult man" },
+  [CatalogAudience.Girls]: { owner: "girls'", figure: "a young girl" },
+  [CatalogAudience.Boys]: { owner: "boys'", figure: "a young boy" },
 };
 
-/** Step 1: one clean front product photo of the garment, from the views in this order. */
-export function catalogPrompt(views: CatalogView[], audience: CatalogAudience): string {
+/** What the figure in the worn panel wears besides the item: plain, so only the item stands out. */
+const OTHER_CLOTHES: Record<GarmentCategory, string> = {
+  [GarmentCategory.Top]: "plain black straight trousers",
+  [GarmentCategory.Outerwear]: "a plain white T-shirt under it and plain black straight trousers",
+  [GarmentCategory.Bottom]:
+    "a plain white fitted T-shirt, tucked in only if the item has a waist to show",
+  [GarmentCategory.FullBody]: "nothing else",
+};
+
+/**
+ * Step 1: one clean reference sheet of the item — front, back and worn — so step 2 knows
+ * exactly what it is, how it looks from both sides and how it fits on a body.
+ */
+export function catalogPrompt(views: CatalogView[], garment: CatalogGarment): string {
+  const type = GARMENT_TYPES[garment.garmentType];
+  const material = GARMENT_MATERIALS[garment.material];
+  const audience = AUDIENCE[garment.audience];
+  const item = type.prompt;
   const roles = views.map((view, index) => `Image ${index + 1}: ${VIEW_ROLES[view]}.`).join(" ");
+
   return [
-    `These photos show ${AUDIENCE[audience]} garment for an online clothing catalog. ${roles}`,
-    "Create ONE photorealistic product photo of exactly this garment, seen from the front, in invisible-mannequin (ghost mannequin) style: it keeps its natural worn 3D shape, with no person, mannequin, hanger or hands visible.",
-    "Keep exactly: every color and shade, the fabric and its texture, prints and patterns (their scale and placement), logos and text printed on the garment, buttons, zippers, pockets, seams and stitching, collar, sleeve and hem length, and the number of pieces.",
-    "Remove: the person, the background, other objects, watermarks and any text that is not on the garment.",
-    "Use the other photos only for details that are hidden or unclear from the front. Do not invent details, accessories or decorations that are not in the photos.",
-    "Background: plain pure white (#FFFFFF). Soft, even studio lighting with a faint natural shadow. The whole garment centered and fully inside the frame, with a small margin.",
+    `These photos show one ${audience.owner} ${item} for an online clothing catalog.` +
+      (material ? ` Its fabric is ${material}.` : "") +
+      ` ${roles}`,
+    `The item is ONLY this ${item}. People in the photos may wear other clothes (trousers, skirts, other layers): ignore them completely and never draw them as part of the item.`,
+    "Create ONE photorealistic reference sheet: three panels side by side, the same scale and lighting in each, on one plain pure white (#FFFFFF) background, with no text, labels or borders.",
+    `1. Left: the ${item} from the front, in invisible-mannequin (ghost mannequin) style: it keeps its natural worn 3D shape, with no person, mannequin, hanger or hands visible.`,
+    `2. Middle: the same ${item} from the back, in the same style.`,
+    `3. Right: the same ${item} worn by ${audience.figure} in a relaxed standing pose, cropped below the chin (no face), to show how it fits and falls on a body; the figure wears ${OTHER_CLOTHES[type.category]}.`,
+    "Keep exactly, in every panel: every color and shade, the fabric and its texture, prints and patterns (their scale and placement), logos and text printed on the garment, buttons, zippers, pockets, seams and stitching, collar, sleeve and hem length, and the fit.",
+    "Remove: the original people, backgrounds, other objects, watermarks and any text that is not on the garment.",
+    "Use every photo for details hidden or unclear in the others. If no photo shows the back, draw a plain back that matches the front's color and fabric, without inventing prints or logos. Do not invent details, accessories or decorations that are not in the photos.",
+    "Soft, even studio lighting with a faint natural shadow. Each panel shows its whole garment centered, with a small margin.",
   ].join("\n");
 }

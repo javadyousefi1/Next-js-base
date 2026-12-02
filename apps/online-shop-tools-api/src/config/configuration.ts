@@ -50,10 +50,6 @@ function aiProviderConfig() {
   if (!OPENAI_QUALITIES.includes(quality)) {
     throw new Error(`OPENAI_IMAGE_QUALITY must be one of ${OPENAI_QUALITIES.join(", ")}`);
   }
-  const size = process.env.OPENAI_IMAGE_SIZE || "1024x1536";
-  if (size !== "auto" && !/^\d+x\d+$/.test(size)) {
-    throw new Error("OPENAI_IMAGE_SIZE must be WIDTHxHEIGHT or auto");
-  }
   const moderation = process.env.OPENAI_IMAGE_MODERATION || "auto";
   if (moderation !== "auto" && moderation !== "low") {
     throw new Error("OPENAI_IMAGE_MODERATION must be auto or low");
@@ -67,7 +63,6 @@ function aiProviderConfig() {
       project: process.env.OPENAI_PROJECT || undefined,
       model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-flare",
       quality,
-      size,
       moderation: moderation as "auto" | "low",
     },
   };

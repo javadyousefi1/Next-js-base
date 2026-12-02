@@ -11,7 +11,14 @@ import { produceImage, uploadRetry } from "../src/jobs/produce-image";
 import { deferralDelaySeconds } from "../src/jobs/row-jobs";
 import { catalogJobs } from "../src/modules/catalog/catalog-job";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
-import { FakeAiCallLog, FakeStorage, testConfig, testPng, unusedOpenAi } from "./support/test-env";
+import {
+  FakeAiCallLog,
+  FakeStorage,
+  testConfig,
+  testGarment,
+  testPng,
+  unusedOpenAi,
+} from "./support/test-env";
 
 Logger.overrideLogger(false);
 
@@ -169,9 +176,9 @@ describe("AI gateway", () => {
   it("holds a limiter slot for every call and releases it, even when the call fails", async () => {
     const { ai, calls, log } = gateway();
     const photo = await testPng();
-    await ai.prepareGarment(task("4abc"), [front(photo)], CatalogAudience.Women);
+    await ai.prepareGarment(task("4abc"), [front(photo)], testGarment(CatalogAudience.Women));
     await assert.rejects(
-      ai.prepareGarment(task("0abc"), [front(photo)], CatalogAudience.Women),
+      ai.prepareGarment(task("0abc"), [front(photo)], testGarment(CatalogAudience.Women)),
       /Injected fault/,
     );
     assert.deepEqual(calls, ["acquire", "release", "acquire", "release"]);
@@ -188,7 +195,7 @@ describe("AI gateway", () => {
   it("turns a 429 into a shared pause and a deferral", async () => {
     const { ai, calls } = gateway();
     await assert.rejects(
-      ai.prepareGarment(task("3abc"), [front(await testPng())], CatalogAudience.Women),
+      ai.prepareGarment(task("3abc"), [front(await testPng())], testGarment(CatalogAudience.Women)),
       AiUnavailableError,
     );
     assert.deepEqual(calls, ["acquire", "pause 5s", "release"]);
@@ -201,7 +208,11 @@ describe("AI gateway", () => {
     });
     const big = await testPng(4000, 3000);
     await assert.rejects(
-      ai.prepareGarment(task("4abc"), [front(big), front(big), front(big)], CatalogAudience.Women),
+      ai.prepareGarment(
+        task("4abc"),
+        [front(big), front(big), front(big)],
+        testGarment(CatalogAudience.Women),
+      ),
       /timed out/,
     );
   });

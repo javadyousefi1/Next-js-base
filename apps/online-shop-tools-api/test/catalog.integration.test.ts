@@ -11,7 +11,6 @@ import { DataSource } from "typeorm";
 import { AiCallLog } from "../src/ai/ai-call-log.service";
 import { AiCall } from "../src/entities/ai-call.entity";
 import { CatalogImage } from "../src/entities/catalog-image.entity";
-import { AiUsageService } from "../src/modules/ai-usage/ai-usage.service";
 import { CatalogItem } from "../src/entities/catalog-item.entity";
 import { JobReconciler } from "../src/jobs/job-reconciler.service";
 import {
@@ -20,10 +19,12 @@ import {
   Message,
   publishDueMessages,
 } from "../src/messaging/outbox";
+import { AiUsageService } from "../src/modules/ai-usage/ai-usage.service";
 import { catalogJobs } from "../src/modules/catalog/catalog-job";
 import { CatalogProcessor } from "../src/modules/catalog/catalog-processor.service";
 import { CatalogService } from "../src/modules/catalog/catalog.service";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
+import { CatalogGarment } from "../src/modules/catalog/garment";
 import {
   FakeStorage,
   insertUser,
@@ -31,6 +32,7 @@ import {
   skipWithoutTestDatabase,
   testAi,
   testConfig,
+  testGarment,
   testPng,
 } from "./support/test-env";
 
@@ -70,9 +72,15 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     views = [CatalogView.Front],
     withOriginals = true,
     bytes = png,
-  }: { views?: CatalogView[]; withOriginals?: boolean; bytes?: Buffer } = {}) {
+    garment = testGarment(),
+  }: {
+    views?: CatalogView[];
+    withOriginals?: boolean;
+    bytes?: Buffer;
+    garment?: Partial<CatalogGarment>;
+  } = {}) {
     const id = randomUUID();
-    await db.getRepository(CatalogItem).insert({ id, ownerId, audience: CatalogAudience.Women });
+    await db.getRepository(CatalogItem).insert({ id, ownerId, ...garment });
     for (const view of views) {
       const originalKey = `catalog/${id}/${view}/original`;
       await db
@@ -100,6 +108,20 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     const metadata = await sharp(storage.objects.get(done.resultKey)).metadata();
     assert.equal(metadata.format, "webp");
     assert.equal(metadata.width, 3 * 64, "the three photos side by side");
+  });
+
+  it("fails an item created before garment types, without calling the AI", async () => {
+    const id = await addItem({ garment: { audience: CatalogAudience.Women } });
+    await processor.process({ id, attempt: 1, deferral: 0 });
+
+    const failed = await item(id);
+    assert.equal(failed.status, "failed");
+    assert.match(failed.failureReason ?? "", /no garment type/);
+    const [{ count }] = await db.query(
+      "SELECT count(*)::int AS count FROM ai_calls WHERE reference_id = $1",
+      [id],
+    );
+    assert.equal(count, 0);
   });
 
   it("records every AI call of an item in ai_calls", async () => {
@@ -235,7 +257,7 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
       storage as never,
       new AiUsageService(db.getRepository(AiCall)),
     );
-    const created = await service.create(ownerId, CatalogAudience.Men, {
+    const created = await service.create(ownerId, testGarment(CatalogAudience.Men), {
       worn: [{ buffer: png }],
       front: [{ buffer: png }],
     });
@@ -257,7 +279,7 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
       [`signed:catalog/${created.id}/front/original`, `signed:catalog/${created.id}/worn/original`],
     );
 
-    await service.create(ownerId, CatalogAudience.Girls, { back: [{ buffer: png }] });
+    await service.create(ownerId, testGarment(CatalogAudience.Girls), { back: [{ buffer: png }] });
     const page = await service.list(ownerId, { page: 1, limit: 1 });
     assert.equal(page.data.length, 1);
     assert.equal(page.total, 2);
@@ -278,7 +300,7 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     const broke = await insertUser(db, "09120000077", 0);
     const created = await service.create(
       broke,
-      CatalogAudience.Women,
+      testGarment(CatalogAudience.Women),
       { front: [{ buffer: png }] },
       { free: true },
     );
@@ -305,16 +327,17 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
       storage as never,
       new AiUsageService(db.getRepository(AiCall)),
     );
-    const mine = await service.create(ownerId, CatalogAudience.Men, { front: [{ buffer: png }] });
+    const mine = await service.create(ownerId, testGarment(CatalogAudience.Men), {
+      front: [{ buffer: png }],
+    });
     const strangerId = await insertUser(db, "09120000009");
-    await service.create(strangerId, CatalogAudience.Women, { front: [{ buffer: png }] });
+    await service.create(strangerId, testGarment(CatalogAudience.Women), {
+      front: [{ buffer: png }],
+    });
 
     const all = await service.adminList({ page: 1, limit: 20 });
     assert.equal(all.total, 2);
-    assert.deepEqual(
-      all.data.map((item) => item.ownerId).sort(),
-      [ownerId, strangerId].sort(),
-    );
+    assert.deepEqual(all.data.map((item) => item.ownerId).sort(), [ownerId, strangerId].sort());
 
     const onlyMine = await service.adminList({ page: 1, limit: 20, ownerId });
     assert.deepEqual(

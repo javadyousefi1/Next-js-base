@@ -34,6 +34,7 @@ export function CatalogTestRun() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold">{t("title")}</h2>
+            {run.garment && <span className="text-sm text-muted-foreground">{run.garment}</span>}
             {run.status && (
               <Badge variant={run.statusVariant}>
                 {run.pending && <Spinner data-icon="inline-start" />}
@@ -72,46 +73,45 @@ export function CatalogTestRun() {
           </p>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{t("originals")}</h3>
-            <div className="grid grid-cols-3 gap-2">
-              {run.originals.map((original) => (
-                <figure key={original.view} className="flex flex-col gap-1">
-                  <Image
-                    src={original.url}
-                    alt={original.label}
-                    width={240}
-                    height={320}
-                    unoptimized
-                    className="aspect-3/4 w-full rounded-md border object-cover"
-                  />
-                  <figcaption className="text-center text-xs text-muted-foreground">
-                    {original.label}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{t("result")}</h3>
-            {run.resultUrl ? (
-              <a href={run.resultUrl} target="_blank" rel="noreferrer">
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{t("originals")}</h3>
+          <div className="grid max-w-xl grid-cols-3 gap-2">
+            {run.originals.map((original) => (
+              <figure key={original.view} className="flex flex-col gap-1">
                 <Image
-                  src={run.resultUrl}
-                  alt={t("result")}
-                  width={512}
-                  height={768}
+                  src={original.url}
+                  alt={original.label}
+                  width={240}
+                  height={320}
                   unoptimized
-                  className="aspect-2/3 w-full max-w-sm rounded-md border bg-white object-contain"
+                  className="aspect-3/4 w-full rounded-md border object-cover"
                 />
-              </a>
-            ) : (
-              <div className="flex aspect-2/3 w-full max-w-sm items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
-                {run.pending ? t("waiting") : t("noResult")}
-              </div>
-            )}
+                <figcaption className="text-center text-xs text-muted-foreground">
+                  {original.label}
+                </figcaption>
+              </figure>
+            ))}
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{t("result")}</h3>
+          {run.resultUrl ? (
+            <a href={run.resultUrl} target="_blank" rel="noreferrer">
+              <Image
+                src={run.resultUrl}
+                alt={t("result")}
+                width={1536}
+                height={1024}
+                unoptimized
+                className="aspect-3/2 w-full max-w-4xl rounded-md border bg-white object-contain"
+              />
+            </a>
+          ) : (
+            <div className="flex aspect-3/2 w-full max-w-4xl items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+              {run.pending ? t("waiting") : t("noResult")}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">

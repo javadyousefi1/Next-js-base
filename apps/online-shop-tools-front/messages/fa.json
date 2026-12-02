@@ -349,6 +349,7 @@
       "result": "نتیجه",
       "owner": "فروشنده",
       "audience": "مخاطب",
+      "garment": "لباس",
       "status": "وضعیت",
       "creditsCharged": "اعتبار کسرشده",
       "failureReason": "دلیل شکست",
@@ -365,6 +366,57 @@
       "men": "مردانه",
       "girls": "دخترانه",
       "boys": "پسرانه"
+    }
+  },
+  "Garment": {
+    "categories": {
+      "top": "بالاتنه",
+      "outerwear": "رولباسی (کاپشن، کت، مانتو)",
+      "bottom": "پایین‌تنه",
+      "full_body": "تمام‌قد"
+    },
+    "types": {
+      "t_shirt": "تی‌شرت",
+      "polo": "پولوشرت",
+      "shirt": "پیراهن",
+      "blouse": "بلوز و شومیز",
+      "sweatshirt": "دورس و سویشرت",
+      "hoodie": "هودی",
+      "sweater": "بافت و پلیور",
+      "tank_top": "تاپ و کراپ",
+      "vest": "جلیقه",
+      "jacket": "کاپشن",
+      "puffer": "پافر",
+      "blazer": "کت",
+      "cardigan": "ژاکت و کاردیگان",
+      "manteau": "مانتو",
+      "trench_coat": "بارانی",
+      "coat": "پالتو",
+      "jeans": "شلوار جین",
+      "trousers": "شلوار پارچه‌ای",
+      "sweatpants": "شلوار اسلش و گرمکن",
+      "shorts": "شلوارک",
+      "skirt": "دامن",
+      "leggings": "لگ",
+      "dress": "پیراهن بلند و لباس مجلسی",
+      "jumpsuit": "سرهمی"
+    },
+    "materials": {
+      "cotton": "نخ و پنبه",
+      "french_terry": "فوتر",
+      "teddy": "تدی",
+      "velvet": "مخمل",
+      "lame": "لمه",
+      "denim": "جین",
+      "linen": "کتان",
+      "knit": "بافتنی و پشمی",
+      "leather": "چرم",
+      "satin": "ساتن و ابریشم",
+      "chiffon": "حریر و شیفون",
+      "corduroy": "کبریتی",
+      "polyester": "پلی‌استر",
+      "spandex": "اسپان و کش",
+      "other": "سایر"
     }
   },
   "Generations": {
@@ -485,7 +537,7 @@
   },
   "CatalogTest": {
     "title": "تست کاتالوگ",
-    "description": "عکس لباس را بدهید تا با همان worker و هوش مصنوعی واقعی پردازش شود؛ اعتباری کسر نمی‌شود.",
+    "description": "نوع و جنس لباس را انتخاب کنید و عکس‌هایش را بدهید تا با همان worker و هوش مصنوعی واقعی یک برگهٔ مرجع (جلو، پشت، تن‌خور) ساخته شود؛ اعتباری کسر نمی‌شود.",
     "views": {
       "front": "جلو",
       "back": "پشت",
@@ -493,9 +545,17 @@
     },
     "form": {
       "audience": "مخاطب",
+      "category": "دسته",
+      "categoryPlaceholder": "انتخاب دسته",
+      "garmentType": "نوع لباس",
+      "garmentTypePlaceholder": "انتخاب نوع لباس",
+      "material": "جنس",
+      "materialPlaceholder": "انتخاب جنس",
       "dropImage": "عکس را اینجا رها کنید یا انتخاب کنید",
       "imageHint": "JPG، PNG یا WebP، حداکثر ۱۰ مگابایت",
       "imageRequired": "حداقل یک عکس لازم است.",
+      "garmentTypeRequired": "نوع لباس را انتخاب کنید.",
+      "materialRequired": "جنس را انتخاب کنید.",
       "submit": "شروع تست",
       "free": "آیتم تست به نام شما ساخته می‌شود و در فهرست کاتالوگ‌ها هم دیده می‌شود.",
       "error": "تست شروع نشد: {message}"

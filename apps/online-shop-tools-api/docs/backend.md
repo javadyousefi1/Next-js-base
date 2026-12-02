@@ -252,8 +252,15 @@ disables it). `openai` sends step 1 (catalog) to OpenAI's `POST /images/edits`
 (`src/ai/openai-images.client.ts`, plain `fetch`, no SDK retries) with the versioned
 prompt in `src/ai/prompts.ts`; step 2 still uses the stand-in. Settings:
 `OPENAI_API_KEY`, `OPENAI_BASE_URL` (a relay outside Iran, which the API refuses),
-`OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY`, `OPENAI_IMAGE_SIZE`,
-`OPENAI_IMAGE_MODERATION`. Research and limits: `docs/openai-image-api.fa.md`.
+`OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY`, `OPENAI_IMAGE_MODERATION` (the output
+size belongs to each prompt's layout: `CATALOG_SHEET_SIZE`).
+
+**Step 1's output** is one reference sheet (1536x1024): the item from the front and
+the back (ghost mannequin) and worn by a faceless figure in plain other clothes, on
+white. The prompt is built from the item's `audience`, `garmentType` and `material`
+(`src/modules/catalog/garment.ts`: fixed lists, each entry with the English words the
+prompt uses; clothing only — top, outerwear, bottom, full body). It names the item and
+tells the model to ignore any other clothes the people in the photos wear. Research and limits: `docs/openai-image-api.fa.md`.
 
 **Every call is recorded** in `ai_calls` (`AiCallLog`), succeeded or not: the
 reference (`catalog_item`/`generation` + ID, attempt, deferral), provider, model,

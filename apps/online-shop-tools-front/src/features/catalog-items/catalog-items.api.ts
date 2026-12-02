@@ -8,6 +8,7 @@ import {
   jobStatusSchema,
   type CatalogItemsListParams,
 } from "./schemas/catalog-item.schema";
+import { garmentMaterialSchema, garmentTypeSchema } from "./schemas/garment";
 
 /** The ONLY file that knows the backend's admin catalog-items oversight API. */
 export const ADMIN_CATALOG_ITEMS_ENDPOINT = "/admin/catalog-items";
@@ -25,6 +26,8 @@ const backendCatalogItemSchema = z.object({
   ownerId: z.string(),
   ownerPhone: z.string().nullable(),
   audience: catalogAudienceSchema,
+  garmentType: garmentTypeSchema,
+  material: garmentMaterialSchema,
   status: jobStatusSchema,
   resultUrl: z.string().nullable(),
   failureReason: z.string().nullable(),

@@ -9,9 +9,8 @@ import { pageWindow, paginated } from "../../common/helpers/paginated";
 import { validateImage } from "../../common/helpers/validate-image";
 import { CatalogImage } from "../../entities/catalog-image.entity";
 import { CatalogItem } from "../../entities/catalog-item.entity";
-import { AiUsageService } from "../ai-usage/ai-usage.service";
-import { AdminListCatalogDto } from "./dto/admin-list-catalog.dto";
 import { StorageObject, StorageService } from "../../services/storage/storage.service";
+import { AiUsageService } from "../ai-usage/ai-usage.service";
 import {
   chargeCredits,
   InsufficientCreditsException,
@@ -19,7 +18,9 @@ import {
   readCreditSettings,
 } from "../wallet/ledger";
 import { catalogJobs } from "./catalog-job";
-import { CATALOG_VIEWS, CatalogAudience, CatalogUploads, CatalogView } from "./catalog.types";
+import { CATALOG_VIEWS, CatalogUploads, CatalogView } from "./catalog.types";
+import { AdminListCatalogDto } from "./dto/admin-list-catalog.dto";
+import { CatalogGarment, garmentCategory } from "./garment";
 
 /** A validated upload, ready to store: its future row ID, view and storage key. */
 type PreparedOriginal = StorageObject & { id: string; view: CatalogView };
@@ -45,7 +46,7 @@ export class CatalogService {
    */
   async create(
     ownerId: string,
-    audience: CatalogAudience,
+    { audience, garmentType, material }: CatalogGarment,
     files: CatalogUploads,
     { free = false }: { free?: boolean } = {},
   ) {
@@ -62,6 +63,8 @@ export class CatalogService {
           id,
           ownerId,
           audience,
+          garmentType,
+          material,
           creditsCharged: catalogCost,
         });
         const images = originals.map(({ id: imageId, view, key }) =>
@@ -72,6 +75,8 @@ export class CatalogService {
         return tx.create(CatalogItem, {
           id,
           audience,
+          garmentType,
+          material,
           status: "queued",
           resultKey: null,
           failureReason: null,
@@ -124,7 +129,10 @@ export class CatalogService {
 
   /** One item of any seller, for the admin (e.g. to follow a test from the panel). */
   async adminDetail(id: string) {
-    const item = await this.items.findOne({ where: { id }, relations: { images: true, owner: true } });
+    const item = await this.items.findOne({
+      where: { id },
+      relations: { images: true, owner: true },
+    });
     if (!item) throw new NotFoundException("Catalog item not found");
     const [response] = await this.toAdminResponses([item]);
     return response;
@@ -193,8 +201,8 @@ export class CatalogService {
    * ownership check, valid for 5 minutes. Fetch the item again for fresh links.
    */
   private async toResponse(item: CatalogItem) {
-    const { id, audience, status, resultKey, failureReason, creditsCharged, createdAt, images } =
-      item;
+    const { id, audience, garmentType, material, status, resultKey, failureReason } = item;
+    const { creditsCharged, createdAt, images } = item;
     const sorted = [...images].sort(
       (a, b) => CATALOG_VIEWS.indexOf(a.view) - CATALOG_VIEWS.indexOf(b.view),
     );
@@ -210,6 +218,9 @@ export class CatalogService {
     return {
       id,
       audience,
+      garmentType,
+      garmentCategory: garmentType ? garmentCategory(garmentType) : null,
+      material,
       status,
       resultUrl,
       failureReason,
