@@ -60,8 +60,12 @@ type PreparedCall = Pick<
 /** What a successful call adds to its record. */
 type SuccessDetails = Partial<AiCallRecord> & { image: Buffer };
 
-/** Inputs larger than this (longest side, px) are scaled down: fewer input tokens, same detail. */
-const MAX_INPUT_EDGE = 1536;
+/**
+ * Inputs larger than this (longest side, px) are scaled down. Measured with three phone
+ * photos: up to 1024 px they cost the same input tokens (2,176), at 1536 px 3,360 — about
+ * $0.01 more a sheet for no visible gain.
+ */
+const MAX_INPUT_EDGE = 1024;
 
 /**
  * The single door to the AI image provider. Every call takes a slot from the

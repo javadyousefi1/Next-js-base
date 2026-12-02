@@ -261,7 +261,7 @@ describe("AI gateway with OpenAI", () => {
       ],
     );
     const big = await sharp(Buffer.from(await sent[0].arrayBuffer())).metadata();
-    assert.equal(big.width, 1536, "large photos are scaled down before sending");
+    assert.equal(big.width, 1024, "large photos are scaled down before sending");
     assert.match(
       String(form.get("prompt")),
       /Image 1: the garment from the front\. Image 2: the garment worn/,

@@ -252,7 +252,9 @@ disables it). `openai` sends step 1 (catalog) to OpenAI's `POST /images/edits`
 (`src/ai/openai-images.client.ts`, plain `fetch`, no SDK retries) with the versioned
 prompt in `src/ai/prompts.ts`; step 2 still uses the stand-in. Settings:
 `OPENAI_API_KEY`, `OPENAI_BASE_URL` (a relay outside Iran, which the API refuses),
-`OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY`, `OPENAI_IMAGE_MODERATION` (the output
+`OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY` (default `gpt-image-2` at `low`: the
+cheapest setting that kept the item's details in our tests, `docs/openai-image-api.fa.md`
+§8), `OPENAI_IMAGE_MODERATION` (the output
 size belongs to each prompt's layout: `CATALOG_SHEET_SIZE`).
 
 **Step 1's output** is one reference sheet (1536x1024): the item from the front and

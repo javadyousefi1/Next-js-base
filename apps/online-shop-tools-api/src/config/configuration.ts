@@ -46,7 +46,7 @@ function aiProviderConfig() {
   if (provider === "openai" && !apiKey) {
     throw new Error("OPENAI_API_KEY is required when AI_PROVIDER=openai");
   }
-  const quality = (process.env.OPENAI_IMAGE_QUALITY || "medium") as OpenAiQuality;
+  const quality = (process.env.OPENAI_IMAGE_QUALITY || "low") as OpenAiQuality;
   if (!OPENAI_QUALITIES.includes(quality)) {
     throw new Error(`OPENAI_IMAGE_QUALITY must be one of ${OPENAI_QUALITIES.join(", ")}`);
   }
@@ -61,7 +61,7 @@ function aiProviderConfig() {
       baseUrl: (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, ""),
       organization: process.env.OPENAI_ORGANIZATION || undefined,
       project: process.env.OPENAI_PROJECT || undefined,
-      model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-flare",
+      model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2",
       quality,
       moderation: moderation as "auto" | "low",
     },
