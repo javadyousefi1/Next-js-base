@@ -79,6 +79,7 @@ export function useCatalogTestRun() {
       label: t(`views.${view}`),
       url,
     })),
+    panels: (data?.panels ?? []).map(({ view, url }) => ({ view, label: t(`views.${view}`), url })),
     stats: data
       ? [
           { label: t("run.elapsed"), value: pending ? formatDuration(elapsedMs) : "—" },

@@ -49,13 +49,15 @@ const backendItemSchema = z
     failureReason: z.string().nullable(),
     createdAt: z.string(),
     images: z.array(z.object({ view: z.enum(CATALOG_VIEWS), originalUrl: z.string() })),
+    panels: z.object({ front: z.string(), back: z.string(), worn: z.string() }).nullable(),
     aiCalls: z.number(),
     aiCostUsd: z.number(),
     aiDurationMs: z.number(),
   })
-  .transform(({ images, ...item }): CatalogTestItem => ({
+  .transform(({ images, panels, ...item }): CatalogTestItem => ({
     ...item,
     originals: images.map(({ view, originalUrl }) => ({ view, url: originalUrl })),
+    panels: panels ? CATALOG_VIEWS.map((view) => ({ view, url: panels[view] })) : [],
   }));
 
 export const catalogTestItemResponse = envelope(backendItemSchema);

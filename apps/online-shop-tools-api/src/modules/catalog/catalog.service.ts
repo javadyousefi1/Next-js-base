@@ -18,6 +18,7 @@ import {
   readCreditSettings,
 } from "../wallet/ledger";
 import { catalogJobs } from "./catalog-job";
+import { panelKey, SHEET_PANELS } from "./catalog-sheet";
 import { CATALOG_VIEWS, CatalogUploads, CatalogView } from "./catalog.types";
 import { AdminListCatalogDto } from "./dto/admin-list-catalog.dto";
 import { CatalogGarment, garmentCategory } from "./garment";
@@ -113,7 +114,7 @@ export class CatalogService {
   async detail(ownerId: string, id: string) {
     const item = await this.items.findOne({ where: { id, ownerId }, relations: { images: true } });
     if (!item) throw new NotFoundException("Catalog item not found");
-    return this.toResponse(item);
+    return { ...(await this.toResponse(item)), panels: await this.panelUrls(item) };
   }
 
   /** Every seller's catalog items, for the admin: optionally by status or seller. */
@@ -135,7 +136,7 @@ export class CatalogService {
     });
     if (!item) throw new NotFoundException("Catalog item not found");
     const [response] = await this.toAdminResponses([item]);
-    return response;
+    return { ...response, panels: await this.panelUrls(item) };
   }
 
   /** The seller's view plus the owner and the item's AI totals. */
@@ -194,6 +195,24 @@ export class CatalogService {
     }
     if (!originals.length) throw new BadRequestException("At least one image is required");
     return originals;
+  }
+
+  /**
+   * The completed sheet's panels (front, back, worn), each on its own. Null while the
+   * item is not completed, and for items made before sheets were cut into panels.
+   * Only the detail endpoints ask: it costs a storage lookup.
+   */
+  private async panelUrls(item: CatalogItem): Promise<Record<CatalogView, string> | null> {
+    if (
+      item.status !== "completed" ||
+      !(await this.storage.exists(panelKey(item.id, SHEET_PANELS[0])))
+    ) {
+      return null;
+    }
+    const [front, back, worn] = await Promise.all(
+      SHEET_PANELS.map((view) => this.storage.signedImageUrl(panelKey(item.id, view))),
+    );
+    return { front, back, worn };
   }
 
   /**

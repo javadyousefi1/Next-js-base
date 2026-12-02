@@ -95,8 +95,40 @@ export function CatalogTestRun() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold">{t("result")}</h3>
-          {run.resultUrl ? (
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">{t("result")}</h3>
+            {run.resultUrl && run.panels.length > 0 && (
+              <a
+                href={run.resultUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-primary underline-offset-4 hover:underline"
+              >
+                {t("fullSheet")}
+              </a>
+            )}
+          </div>
+          {run.panels.length > 0 ? (
+            <div className="grid max-w-4xl grid-cols-3 gap-3">
+              {run.panels.map((panel) => (
+                <figure key={panel.view} className="flex flex-col gap-1">
+                  <a href={panel.url} target="_blank" rel="noreferrer">
+                    <Image
+                      src={panel.url}
+                      alt={panel.label}
+                      width={512}
+                      height={1024}
+                      unoptimized
+                      className="aspect-1/2 w-full rounded-md border bg-white object-contain"
+                    />
+                  </a>
+                  <figcaption className="text-center text-sm text-muted-foreground">
+                    {panel.label}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : run.resultUrl ? (
             <a href={run.resultUrl} target="_blank" rel="noreferrer">
               <Image
                 src={run.resultUrl}

@@ -128,7 +128,9 @@ MinIO URL (5 minutes), not a private-image path — never route it through `/api
   `POST /admin/catalog-items/test` (through `/api/upload`; free, no credits charged), then follow the
   item via `?item=` (`GET /admin/catalog-items/:id`, polled every 3 s while pending) next to its AI
   calls (`useAiCallsListQuery({ referenceId })`). Test items are the admin's own and also show in
-  `/catalog-items`. The result is one landscape reference sheet (front, back, worn).
+  `/catalog-items`. The result is one landscape reference sheet (front, back, worn); the backend
+  also cuts it into its three panels (`panels`), shown side by side with their captions, with a
+  link to the whole sheet (older items without panels show the sheet itself).
 - Garment types and materials: `features/catalog-items/schemas/garment.ts` mirrors the backend's
   fixed lists (`src/modules/catalog/garment.ts`) — add a key in both, plus its label in
   `messages/fa.json` → `Garment`. A key the panel does not know yet reads as `null` (`.catch`).

@@ -261,6 +261,14 @@ white. The prompt is built from the item's `audience`, `garmentType` and `materi
 (`src/modules/catalog/garment.ts`: fixed lists, each entry with the English words the
 prompt uses; clothing only — top, outerwear, bottom, full body). It names the item and
 tells the model to ignore any other clothes the people in the photos wear. Research and limits: `docs/openai-image-api.fa.md`.
+The prompt (`catalog-v3`) asks for each panel to be exactly one third of the width with
+white gaps between them; the worker then cuts the sheet into its three panels
+(`src/modules/catalog/catalog-sheet.ts`: the middle of the white gap nearest 1/3 and
+2/3, or exact thirds with a warning log when a gap is missing) and stores them at
+`catalog/<id>/panels/{front,back,worn}.webp` before `result.webp` (`produceImage`'s
+`derived`), so a stored result means its panels are stored too. The detail endpoints
+(`GET /api/catalog/:id`, `GET /admin/catalog-items/:id`) add `panels` (signed URLs,
+or `null` before completion and for items made before the cut).
 
 **Every call is recorded** in `ai_calls` (`AiCallLog`), succeeded or not: the
 reference (`catalog_item`/`generation` + ID, attempt, deferral), provider, model,

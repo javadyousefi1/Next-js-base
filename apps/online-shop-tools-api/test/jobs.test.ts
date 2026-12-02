@@ -9,7 +9,10 @@ import { AiUnavailableError } from "../src/ai/ai-limiter.service";
 import { isDatabaseOutage, isTransientDatabaseError } from "../src/common/helpers/database-errors";
 import { produceImage, uploadRetry } from "../src/jobs/produce-image";
 import { deferralDelaySeconds } from "../src/jobs/row-jobs";
+import sharp = require("sharp");
+
 import { catalogJobs } from "../src/modules/catalog/catalog-job";
+import { splitSheet } from "../src/modules/catalog/catalog-sheet";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
 import {
   FakeAiCallLog,
@@ -140,6 +143,72 @@ describe("producing an image", () => {
     );
     const broken = async () => Promise.reject(new Error("refused"));
     assert.equal((await produceImage(storage as never, job(broken))).result, "failed", "AI error");
+  });
+
+  it("stores derived images before the result, and fails when deriving them fails", async () => {
+    const storage = new FakeStorage();
+    storage.objects.set("in", Buffer.from("x"));
+    const order: string[] = [];
+    const upload = storage.upload.bind(storage);
+    storage.upload = async (key: string, buffer: Buffer) => (order.push(key), upload(key, buffer));
+    const outcome = await produceImage(storage as never, {
+      ...job(async () => Buffer.from("result")),
+      derived: async (result) => [{ key: "part", image: Buffer.from(`part of ${result}`) }],
+    });
+    assert.deepEqual(outcome, { result: "succeeded", resultKey: "out" });
+    assert.deepEqual(order, ["part", "out"], "the result last: its presence means all are stored");
+    assert.equal(storage.objects.get("part")?.toString(), "part of result");
+
+    const fresh = new FakeStorage();
+    fresh.objects.set("in", Buffer.from("x"));
+    const failed = await produceImage(fresh as never, {
+      ...job(async () => Buffer.from("result")),
+      derived: async () => Promise.reject(new Error("unreadable image")),
+    });
+    assert.equal(failed.result, "failed");
+    assert.equal(fresh.objects.has("out"), false);
+  });
+});
+
+describe("cutting the catalog sheet", () => {
+  /** A white sheet with dark blocks at the given column ranges ([from, to), full height). */
+  function sheet(width: number, blocks: [number, number][], height = 40): Promise<Buffer> {
+    const pixels = Buffer.alloc(width * height, 255);
+    for (let y = 0; y < height; y++) {
+      for (const [from, to] of blocks) pixels.fill(40, y * width + from, y * width + to);
+    }
+    return sharp(pixels, { raw: { width, height, channels: 1 } })
+      .png()
+      .toBuffer();
+  }
+  const widths = async (panels: Record<string, Buffer>) =>
+    Promise.all(
+      [panels.front, panels.back, panels.worn].map(async (p) => (await sharp(p).metadata()).width),
+    );
+
+  it("cuts in the middle of the white gaps, even when they are not at exact thirds", async () => {
+    // Gaps at columns 80–109 (middle 95) and 200–229 (middle 215).
+    const split = await splitSheet(
+      await sheet(300, [
+        [0, 80],
+        [110, 200],
+        [230, 300],
+      ]),
+    );
+    assert.equal(split.method, "gaps");
+    assert.deepEqual(await widths(split.panels), [95, 120, 85]);
+    assert.equal((await sharp(split.panels.front).metadata()).format, "webp");
+  });
+
+  it("falls back to exact thirds when a gap is missing", async () => {
+    const split = await splitSheet(
+      await sheet(300, [
+        [0, 80],
+        [110, 300],
+      ]),
+    );
+    assert.equal(split.method, "thirds");
+    assert.deepEqual(await widths(split.panels), [100, 100, 100]);
   });
 });
 

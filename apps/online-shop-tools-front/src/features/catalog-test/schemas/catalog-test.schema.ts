@@ -39,6 +39,8 @@ export type CatalogTestItem = {
   failureReason: string | null;
   createdAt: string;
   originals: { view: CatalogView; url: string }[];
+  /** The result sheet cut into its three panels; empty until completed (and for older items). */
+  panels: { view: CatalogView; url: string }[];
   aiCalls: number;
   aiCostUsd: number;
   aiDurationMs: number;

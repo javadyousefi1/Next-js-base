@@ -108,6 +108,9 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     const metadata = await sharp(storage.objects.get(done.resultKey)).metadata();
     assert.equal(metadata.format, "webp");
     assert.equal(metadata.width, 3 * 64, "the three photos side by side");
+    for (const view of ["front", "back", "worn"]) {
+      assert.ok(storage.objects.has(`catalog/${id}/panels/${view}.webp`), `${view} panel stored`);
+    }
   });
 
   it("fails an item created before garment types, without calling the AI", async () => {
@@ -274,6 +277,11 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     const detail = await service.detail(ownerId, created.id);
     assert.equal(detail.status, "completed");
     assert.equal(detail.resultUrl, `signed:catalog/${created.id}/result.webp`);
+    assert.deepEqual(detail.panels, {
+      front: `signed:catalog/${created.id}/panels/front.webp`,
+      back: `signed:catalog/${created.id}/panels/back.webp`,
+      worn: `signed:catalog/${created.id}/panels/worn.webp`,
+    });
     assert.deepEqual(
       detail.images.map(({ originalUrl }) => originalUrl),
       [`signed:catalog/${created.id}/front/original`, `signed:catalog/${created.id}/worn/original`],

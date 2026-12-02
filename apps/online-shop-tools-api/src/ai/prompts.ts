@@ -10,9 +10,9 @@ import {
  * Prompts sent to the image model. Change the text → bump the version: every
  * ai_calls row stores the version and the full prompt, so results stay comparable.
  */
-export const CATALOG_PROMPT_VERSION = "catalog-v2";
+export const CATALOG_PROMPT_VERSION = "catalog-v3";
 
-/** The catalog sheet's three panels side by side: landscape. */
+/** The catalog sheet's three panels side by side: landscape. The code cuts it into the three panels. */
 export const CATALOG_SHEET_SIZE = "1536x1024";
 
 const VIEW_ROLES: Record<CatalogView, string> = {
@@ -53,7 +53,7 @@ export function catalogPrompt(views: CatalogView[], garment: CatalogGarment): st
       (material ? ` Its fabric is ${material}.` : "") +
       ` ${roles}`,
     `The item is ONLY this ${item}. People in the photos may wear other clothes (trousers, skirts, other layers): ignore them completely and never draw them as part of the item.`,
-    "Create ONE photorealistic reference sheet: three panels side by side, the same scale and lighting in each, on one plain pure white (#FFFFFF) background, with no text, labels or borders.",
+    "Create ONE photorealistic reference sheet: three panels side by side, each exactly one third of the image width, separated by clear plain white gaps; nothing (a sleeve, a shadow) crosses from one panel into the next. The same scale and lighting in each, on one plain pure white (#FFFFFF) background, with no text, labels or borders.",
     `1. Left: the ${item} from the front, in invisible-mannequin (ghost mannequin) style: it keeps its natural worn 3D shape, with no person, mannequin, hanger or hands visible.`,
     `2. Middle: the same ${item} from the back, in the same style.`,
     `3. Right: the same ${item} worn by ${audience.figure} in a relaxed standing pose, cropped below the chin (no face), to show how it fits and falls on a body; the figure wears ${OTHER_CLOTHES[type.category]}.`,

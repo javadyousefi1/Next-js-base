@@ -5,6 +5,12 @@ import { RESULT_IMAGE_TYPE } from "../ai/stand-in-image-ai";
 import { isMissingObject, StorageService } from "../services/storage/storage.service";
 import { JobOutcome } from "./row-jobs";
 
+/** An image to store, and where. */
+export interface StoredImage {
+  key: string;
+  image: Buffer;
+}
+
 /** A failed upload is retried in place after these waits (ms) before the job is deferred. Tests shorten them. */
 export const uploadRetry = { delaysMs: [1000, 3000, 9000] };
 
@@ -15,11 +21,18 @@ export const uploadRetry = { delaysMs: [1000, 3000, 9000] };
  * 1. download the inputs  — missing object: failed; storage down: deferred;
  * 2. generate the image   — AI unavailable: deferred; any other error: failed;
  * 3. upload the result    — retried in place (the image is paid for), then deferred.
- * The upload key is fixed per row, so running a job twice writes the same object.
+ * `derived` images made from the result (e.g. the catalog sheet's panels) are uploaded
+ * first and the result last, so a stored result means they are stored too (step 0).
+ * The upload keys are fixed per row, so running a job twice writes the same objects.
  */
 export async function produceImage(
   storage: Pick<StorageService, "exists" | "downloadBuffer" | "upload">,
-  job: { inputKeys: string[]; resultKey: string; generate: (inputs: Buffer[]) => Promise<Buffer> },
+  job: {
+    inputKeys: string[];
+    resultKey: string;
+    generate: (inputs: Buffer[]) => Promise<Buffer>;
+    derived?: (result: Buffer) => Promise<StoredImage[]>;
+  },
 ): Promise<JobOutcome> {
   let inputs: Buffer[];
   try {
@@ -43,9 +56,20 @@ export async function produceImage(
       : { result: "failed", reason };
   }
 
-  return (await uploadWithRetries(storage, job.resultKey, image))
-    ? { result: "succeeded", resultKey: job.resultKey }
-    : { result: "deferred", reason: "storage unavailable" };
+  let derived: StoredImage[];
+  try {
+    derived = (await job.derived?.(image)) ?? [];
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "could not process the result";
+    return { result: "failed", reason };
+  }
+
+  for (const { key, image: data } of [...derived, { key: job.resultKey, image }]) {
+    if (!(await uploadWithRetries(storage, key, data))) {
+      return { result: "deferred", reason: "storage unavailable" };
+    }
+  }
+  return { result: "succeeded", resultKey: job.resultKey };
 }
 
 /** Uploads, waiting and trying again after each of `uploadRetry.delaysMs`. False when every try failed. */
