@@ -369,6 +369,7 @@ describe("AI gateway with OpenAI", () => {
     assert.match(prompt, /Its main color is charcoal grey/);
     assert.match(prompt, /headscarf \(hijab\) exactly as in her photos/);
     assert.match(prompt, /a full-body shot/);
+    assert.match(prompt, /remove any earrings/);
     assert.equal(log.records[0].promptVersion, GENERATION_PROMPT_VERSION);
     assert.equal(log.records[0].referenceType, "generation");
   });

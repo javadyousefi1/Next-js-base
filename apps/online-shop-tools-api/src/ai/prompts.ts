@@ -86,7 +86,7 @@ export function catalogPrompt(views: CatalogView[], garment: PromptGarment): str
 // ── Step 2: the final picture ────────────────────────────────────────────────────────
 
 /** Prompt version of step 2 (the final picture). Change the text → bump it. */
-export const GENERATION_PROMPT_VERSION = "generation-v1";
+export const GENERATION_PROMPT_VERSION = "generation-v2";
 
 /** A portrait fashion photo. */
 export const GENERATION_SIZE = "1024x1536";
@@ -176,7 +176,7 @@ export function generationPrompt(look: LookDescription): string {
         ]
       : []),
     "Natural, realistic skin with visible texture (not plastic or airbrushed), realistic hands with five fingers each, a calm, natural expression.",
-    `Besides the item the model wears ${LOOK_CLOTHES[type.category]}: nothing with logos, prints or strong colors that would compete with the item. No bag, hat, sunglasses, belt, watch or jewelry${hijab ? " (the headscarf stays)" : ""}.`,
+    `Besides the item the model wears ${LOOK_CLOTHES[type.category]}: nothing with logos, prints or strong colors that would compete with the item. No bag, hat, sunglasses, belt, watch or jewelry${hijab ? " (the headscarf stays)" : ""}: remove any earrings, necklace, ring or bracelet the model wears in her photos — they are not part of the person.`,
 
     `THE POSE. From image ${pose} take only the body pose — the position of the head, torso, arms, hands and legs, where the weight rests, the angle to the camera — and use ${FRAMING[look.pose]}. Take nothing else from it: not that person's face, body, hair, clothes or background.`,
 

@@ -282,7 +282,7 @@ white gaps between them; the worker then cuts the sheet into its three panels
 (`GET /api/catalog/:id`, `GET /admin/catalog-items/:id`) add `panels` (signed URLs,
 or `null` before completion and for items made before the cut).
 
-**Step 2's output** (`generation-v1`, `1024x1536` portrait) is the product-page photo:
+**Step 2's output** (`generation-v2`, `1024x1536` portrait) is the product-page photo:
 the model wearing the item, in the pose, on the background. It sends 8 images, in this
 order and each named in the prompt: the item's three panels (front, back, worn; older
 items without panels send the whole sheet as one), the model's front, left and right
