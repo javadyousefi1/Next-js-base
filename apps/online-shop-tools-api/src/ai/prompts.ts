@@ -13,7 +13,7 @@ import {
  * Prompts sent to the image model. Change the text → bump the version: every
  * ai_calls row stores the version and the full prompt, so results stay comparable.
  */
-export const CATALOG_PROMPT_VERSION = "catalog-v4";
+export const CATALOG_PROMPT_VERSION = "catalog-v5";
 
 /** The catalog sheet's three panels side by side: landscape. The code cuts it into the three panels. */
 export const CATALOG_SHEET_SIZE = "1536x1024";
@@ -69,6 +69,7 @@ export function catalogPrompt(views: CatalogView[], garment: PromptGarment): str
       (material ? ` Its fabric is ${material}.` : "") +
       colorLine(garment.color) +
       ` ${roles}`,
+    `The words here only name the item: wherever they and the photos disagree (the neckline, the collar, the length, the fit), the photos are right.`,
     `The item is ONLY this ${item}. People in the photos may wear other clothes (trousers, skirts, other layers): ignore them completely and never draw them as part of the item.`,
     "Create ONE photorealistic reference sheet: three panels side by side, each exactly one third of the image width, separated by clear plain white gaps; nothing (a sleeve, a shadow) crosses from one panel into the next. The same scale and lighting in each, on one plain pure white (#FFFFFF) background, with no text, labels or borders.",
     `1. Left: the ${item} from the front, in invisible-mannequin (ghost mannequin) style: it keeps its natural worn 3D shape, with no person, mannequin, hanger or hands visible.`,
@@ -86,7 +87,7 @@ export function catalogPrompt(views: CatalogView[], garment: PromptGarment): str
 // ── Step 2: the final picture ────────────────────────────────────────────────────────
 
 /** Prompt version of step 2 (the final picture). Change the text → bump it. */
-export const GENERATION_PROMPT_VERSION = "generation-v2";
+export const GENERATION_PROMPT_VERSION = "generation-v3";
 
 /** A portrait fashion photo. */
 export const GENERATION_SIZE = "1024x1536";
@@ -164,7 +165,7 @@ export function generationPrompt(look: LookDescription): string {
     `THE ITEM — the most important part: it is what the store sells. The model wears exactly this ${item}.` +
       (material ? ` Its fabric is ${material}.` : "") +
       colorLine(garment.color),
-    `Keep every detail exactly as in its images: the color and shade, the fabric with its texture and sheen, prints and patterns (their scale, position and direction), logos and their position, buttons, zippers, pockets, seams, stitching and trims, the neckline or collar, the sleeve and hem length, and the fit and silhouette (an oversized item stays oversized, a cropped one stays cropped). Do not redesign, simplify, recolor or add anything to it.`,
+    `Keep every detail exactly as in its images: the color and shade, the fabric with its texture and sheen, prints and patterns (their scale, position and direction), logos and their position, buttons, zippers, pockets, seams, stitching and trims, the neckline and collar (their exact shape: a polo collar with a V placket stays exactly that, a round neck stays round), the sleeve and hem length, and the fit and silhouette (an oversized item stays oversized, a cropped one stays cropped). Do not redesign, simplify, recolor or add anything to it. The words in this prompt only name the item: wherever they and its images disagree, the images are right.`,
     "Text on the item is only as readable as in its images: never invent letters or words.",
     "It drapes, folds and stretches naturally with the pose and with gravity, with realistic creases where the body bends, and sits on the body as in the worn reference (shoulder seams on the shoulders, the hem at the same height).",
     "The whole item is visible: if the pose's framing would cut it off, widen the shot just enough to show all of it.",
@@ -175,10 +176,11 @@ export function generationPrompt(look: LookDescription): string {
           "She wears her headscarf (hijab) exactly as in her photos — the same color, fabric and way of tying — covering all her hair and her neck; no hair shows. It stays like this whatever the item's collar or hood.",
         ]
       : []),
-    "Natural, realistic skin with visible texture (not plastic or airbrushed), realistic hands with five fingers each, a calm, natural expression.",
+    "Natural, realistic skin with visible texture (not plastic or airbrushed), realistic hands with five fingers each, a neutral expression.",
     `Besides the item the model wears ${LOOK_CLOTHES[type.category]}: nothing with logos, prints or strong colors that would compete with the item. No bag, hat, sunglasses, belt, watch or jewelry${hijab ? " (the headscarf stays)" : ""}: remove any earrings, necklace, ring or bracelet the model wears in her photos — they are not part of the person.`,
 
-    `THE POSE. From image ${pose} take only the body pose — the position of the head, torso, arms, hands and legs, where the weight rests, the angle to the camera — and use ${FRAMING[look.pose]}. Take nothing else from it: not that person's face, body, hair, clothes or background.`,
+    `THE POSE. Copy the body pose of image ${pose} exactly, as if the model were traced over it, part by part: the head's tilt and turn and where the eyes look; the line of the shoulders; each arm — its angle, how far it hangs from the body, how the elbow bends; each hand and its fingers; the hips and where the weight rests; each leg and foot — which is in front, how far apart and how the knees and toes point; the body's angle to the camera. Do not straighten, relax, mirror or "improve" it, and do not fall back to a standard model pose: the pose reference wins.`,
+    `Use ${FRAMING[look.pose]}. Take nothing else from image ${pose}: not that person's face, body shape, hair, clothes or background.`,
 
     `THE BACKGROUND. Place the model in the scene of image ${background}, ${SETTING[look.background]}. Keep the scene as it is: no new objects or people. The model truly stands in it: light from the same direction and of the same color temperature as the scene, realistic contact shadows on the ground, correct perspective, horizon and scale for a real person there. The background slightly softer than the model (a shallow depth of field, as with an 85 mm lens), the model and the item tack-sharp.`,
 

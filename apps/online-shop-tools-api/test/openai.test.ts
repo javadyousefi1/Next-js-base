@@ -370,6 +370,8 @@ describe("AI gateway with OpenAI", () => {
     assert.match(prompt, /headscarf \(hijab\) exactly as in her photos/);
     assert.match(prompt, /a full-body shot/);
     assert.match(prompt, /remove any earrings/);
+    assert.match(prompt, /Copy the body pose of image 7 exactly/);
+    assert.match(prompt, /the images are right/);
     assert.equal(log.records[0].promptVersion, GENERATION_PROMPT_VERSION);
     assert.equal(log.records[0].referenceType, "generation");
   });

@@ -20,7 +20,7 @@ export const GARMENT_TYPES = {
   polo: { category: GarmentCategory.Top, prompt: "polo shirt" },
   shirt: { category: GarmentCategory.Top, prompt: "button-up shirt" },
   blouse: { category: GarmentCategory.Top, prompt: "blouse" },
-  sweatshirt: { category: GarmentCategory.Top, prompt: "sweatshirt (crew neck, no hood)" },
+  sweatshirt: { category: GarmentCategory.Top, prompt: "sweatshirt (no hood)" },
   hoodie: { category: GarmentCategory.Top, prompt: "hoodie" },
   sweater: { category: GarmentCategory.Top, prompt: "knit sweater" },
   tank_top: { category: GarmentCategory.Top, prompt: "tank top or crop top" },
