@@ -136,6 +136,10 @@ MinIO URL (5 minutes), not a private-image path — never route it through `/api
   (`ImagePicker`; the lists come from the existing features' queries, newest 100), then
   `POST /admin/generations/test` (JSON through `/api/proxy`; free) and follow `?item=`
   (`GET /admin/generations/:id`, polled every 3 s) next to its AI calls.
+- **Zip download**: every row of `/catalog-items` and `/generations` (actions column) and both
+  test runs have a download button — `catalogItemArchiveHref(id)` / `generationArchiveHref(id)`
+  (`GET /admin/…/:id/download`, every image the item used plus `prompt.txt`), a plain
+  `<a download>` through `/api/proxy-image`, which passes `Content-Disposition` on.
 - Garment types and materials: `features/catalog-items/schemas/garment.ts` mirrors the backend's
   fixed lists (`src/modules/catalog/garment.ts`) — add a key in both, plus its label in
   `messages/fa.json` → `Garment`. A key the panel does not know yet reads as `null` (`.catch`).

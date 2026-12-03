@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { paginatedResponse, toBackendPage } from "@/lib/backend-envelope";
+import { imageSrc } from "@/lib/image-src";
 import { useApiQuery } from "@/lib/query/api-hooks";
 
 import {
@@ -12,6 +13,13 @@ import { garmentMaterialSchema, garmentTypeSchema } from "./schemas/garment";
 
 /** The ONLY file that knows the backend's admin catalog-items oversight API. */
 export const ADMIN_CATALOG_ITEMS_ENDPOINT = "/admin/catalog-items";
+
+/**
+ * A catalog item with everything it used — photos, sheet, panels, prompt — as one zip, through
+ * `/api/proxy-image` (binary, with the token).
+ */
+export const catalogItemArchiveHref = (id: string) =>
+  imageSrc(`${ADMIN_CATALOG_ITEMS_ENDPOINT}/${id}/download`);
 
 export function toBackendListQuery(params: CatalogItemsListParams) {
   return {

@@ -2,11 +2,14 @@
 
 import type { DataTableColumn } from "@repo/table/types";
 import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+import { DownloadIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 
 import { formatJalaliDate } from "@/lib/format-date";
 
+import { generationArchiveHref } from "../generations.api";
 import type { Generation } from "../schemas/generation.schema";
 
 const STATUS_VARIANT = {
@@ -67,6 +70,19 @@ export function useGenerationsColumns(): DataTableColumn<Generation>[] {
       id: "createdAt",
       header: t("columns.createdAt"),
       cell: (row) => formatJalaliDate(row.createdAt),
+    },
+    {
+      id: "actions",
+      header: "",
+      cell: (row) => (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          render={<a href={generationArchiveHref(row.id)} download aria-label={t("download")} />}
+        >
+          <DownloadIcon />
+        </Button>
+      ),
     },
   ];
 }

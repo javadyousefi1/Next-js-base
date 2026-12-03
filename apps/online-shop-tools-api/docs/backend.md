@@ -311,6 +311,14 @@ panel, `POST /admin/catalog-items/test` (multipart, same fields as `POST /api/ca
 creates an item owned by the admin **without charging credits** and runs it through the
 real worker and AI; `GET /admin/catalog-items/:id` follows it.
 
+**Download everything as a zip:** `GET /admin/catalog-items/:id/download` and
+`GET /admin/generations/:id/download` answer one zip (`application/zip`, store-only,
+`src/common/helpers/zip.ts`, no dependency). A catalog item: `photos/{front,back,worn}`,
+`catalog-sheet`, `panels/{front,back,worn}`, `prompt.txt`. A generation: `result`,
+`catalog/catalog-sheet`, `catalog/panels/*`, `model/{front,left,right}`, `pose`,
+`background`, `prompt.txt`. Extensions come from the bytes (jpg/png/webp); a missing object
+is skipped; `prompt.txt` is the latest recorded AI call's prompt (version, model, time).
+
 ### Failure handling
 
 PostgreSQL is the source of truth for every job (catalog items and generations). RabbitMQ only triggers work.

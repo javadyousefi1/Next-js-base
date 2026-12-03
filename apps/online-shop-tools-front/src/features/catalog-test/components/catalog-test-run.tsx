@@ -6,6 +6,7 @@ import { Card, CardContent } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { Spinner } from "@repo/ui/components/spinner";
 import { cn } from "@repo/ui/lib/utils";
+import { DownloadIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 
@@ -43,6 +44,16 @@ export function CatalogTestRun() {
             )}
           </div>
           <div className="flex gap-2">
+            {run.archiveHref && (
+              <Button
+                variant="outline"
+                size="sm"
+                render={<a href={run.archiveHref} download aria-label={t("download")} />}
+              >
+                <DownloadIcon data-icon="inline-start" />
+                {t("download")}
+              </Button>
+            )}
             <Button variant="outline" size="sm" render={<Link href={run.allCallsHref} />}>
               {t("allCalls")}
             </Button>

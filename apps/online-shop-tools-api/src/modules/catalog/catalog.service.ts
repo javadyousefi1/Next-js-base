@@ -5,6 +5,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
 
 import { PaginationDto } from "../../common/dto/pagination.dto";
+import { downloadArchive } from "../../common/helpers/download-archive";
 import { pageWindow, paginated } from "../../common/helpers/paginated";
 import { validateImage } from "../../common/helpers/validate-image";
 import { CatalogImage } from "../../entities/catalog-image.entity";
@@ -146,6 +147,26 @@ export class CatalogService {
     if (!item) throw new NotFoundException("Catalog item not found");
     const [response] = await this.toAdminResponses([item]);
     return { ...response, panels: await this.panelUrls(item) };
+  }
+
+  /** Everything the item used and made, in one zip: its photos, sheet, panels and prompt. */
+  async adminArchive(id: string) {
+    const item = await this.items.findOne({ where: { id }, relations: { images: true } });
+    if (!item) throw new NotFoundException("Catalog item not found");
+    const prompt = await this.aiUsage.latestPromptText(catalogJobs.referenceType, id);
+    return downloadArchive(
+      this.storage,
+      `catalog-${id}.zip`,
+      [
+        ...item.images.map(({ view, originalKey }) => ({
+          name: `photos/${view}`,
+          key: originalKey,
+        })),
+        ...(item.resultKey ? [{ name: "catalog-sheet", key: item.resultKey }] : []),
+        ...SHEET_PANELS.map((view) => ({ name: `panels/${view}`, key: panelKey(id, view) })),
+      ],
+      prompt ? [{ name: "prompt.txt", text: prompt }] : [],
+    );
   }
 
   /** The seller's view plus the owner and the item's AI totals. */

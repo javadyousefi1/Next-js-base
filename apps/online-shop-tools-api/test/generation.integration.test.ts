@@ -22,6 +22,8 @@ import { GenerationService } from "../src/modules/generation/generation.service"
 import {
   FakeStorage,
   insertUser,
+  fileBytes,
+  zipNames,
   openTestDatabase,
   skipWithoutTestDatabase,
   testAi,
@@ -305,5 +307,18 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
     assert.equal(detail.status, "completed");
     assert.equal(detail.ownerId, adminId);
     assert.equal(detail.aiCalls, 0, "the test gateway records nowhere");
+    const archive = await fileBytes(await service.adminArchive(created.id));
+    assert.deepEqual(zipNames(archive).sort(), [
+      "background.png",
+      "catalog/catalog-sheet.png",
+      "catalog/panels/back.png",
+      "catalog/panels/front.png",
+      "catalog/panels/worn.png",
+      "model/front.png",
+      "model/left.png",
+      "model/right.png",
+      "pose.png",
+      "result.webp",
+    ]);
   });
 });

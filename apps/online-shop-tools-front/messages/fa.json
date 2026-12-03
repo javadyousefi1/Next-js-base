@@ -367,7 +367,8 @@
       "men": "مردانه",
       "girls": "دخترانه",
       "boys": "پسرانه"
-    }
+    },
+    "download": "دانلود زیپ همهٔ فایل‌ها"
   },
   "Garment": {
     "categories": {
@@ -438,7 +439,8 @@
       "retrying": "در حال تلاش مجدد",
       "completed": "تکمیل‌شده",
       "failed": "ناموفق"
-    }
+    },
+    "download": "دانلود زیپ همهٔ فایل‌ها"
   },
   "AiCalls": {
     "title": "مصرف هوش مصنوعی",
@@ -567,7 +569,8 @@
       "tokens": "{tokens} توکن",
       "allCalls": "همه در صفحهٔ مصرف",
       "newTest": "تست جدید",
-      "loadError": "عکس بارگذاری نشد: {message}"
+      "loadError": "عکس بارگذاری نشد: {message}",
+      "download": "دانلود زیپ"
     }
   },
   "CatalogTest": {
@@ -615,7 +618,8 @@
       "tokens": "{tokens} توکن",
       "allCalls": "همه در صفحهٔ مصرف",
       "newTest": "تست جدید",
-      "loadError": "آیتم بارگذاری نشد: {message}"
+      "loadError": "آیتم بارگذاری نشد: {message}",
+      "download": "دانلود زیپ"
     }
   },
   "Landing": {

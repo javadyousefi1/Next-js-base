@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { ROUTES } from "@/config/routes";
 import { formatCount, formatDuration, formatUsd } from "@/features/ai-calls/ai-call-format";
 import { useAiCallsListQuery } from "@/features/ai-calls/ai-calls.api";
+import { generationArchiveHref } from "@/features/generations/generations.api";
 
 import { useGenerationTestItemQuery } from "../generation-test.api";
 import { generationTestSearchParams } from "../generation-test.search-params";
@@ -87,6 +88,7 @@ export function useGenerationTestRun() {
       cost: formatUsd(call.costUsd),
       error: call.errorMessage,
     })),
+    archiveHref: id ? generationArchiveHref(id) : null,
     allCallsHref: { pathname: ROUTES.aiCalls, query: { referenceId: id ?? "" } },
     reset: () => void setQuery({ item: null }),
   };

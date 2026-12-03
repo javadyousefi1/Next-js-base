@@ -44,6 +44,17 @@ export interface AiUsageSummary {
 export class AiUsageService {
   constructor(@InjectRepository(AiCall) private readonly calls: Repository<AiCall>) {}
 
+  /** The prompt of the reference's latest AI call, as a text file for its download archive. */
+  async latestPromptText(referenceType: string, referenceId: string): Promise<string | null> {
+    const call = await this.calls.findOne({
+      where: { referenceType, referenceId },
+      order: { startedAt: "DESC" },
+    });
+    const prompt = call?.request?.prompt;
+    if (!call || typeof prompt !== "string") return null;
+    return `${call.promptVersion ?? ""} · ${call.model ?? call.provider} · ${call.startedAt.toISOString()}\n\n${prompt}\n`;
+  }
+
   /** Newest first, every column. */
   async list({ page, limit, ...filters }: AdminListAiCallsDto) {
     const query = this.filtered(filters)

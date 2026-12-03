@@ -11,6 +11,7 @@ import { produceImage, uploadRetry } from "../src/jobs/produce-image";
 import { deferralDelaySeconds } from "../src/jobs/row-jobs";
 import sharp = require("sharp");
 
+import { zipFiles } from "../src/common/helpers/zip";
 import { catalogJobs } from "../src/modules/catalog/catalog-job";
 import { splitSheet } from "../src/modules/catalog/catalog-sheet";
 import { CatalogAudience, CatalogView } from "../src/modules/catalog/catalog.types";
@@ -19,6 +20,7 @@ import {
   FakeStorage,
   testConfig,
   testPromptGarment,
+  zipNames,
   testPng,
   unusedOpenAi,
 } from "./support/test-env";
@@ -288,5 +290,18 @@ describe("AI gateway", () => {
       ),
       /timed out/,
     );
+  });
+});
+
+describe("zip archives", () => {
+  it("stores each file under its UTF-8 name, with its size and CRC", () => {
+    const zip = zipFiles([
+      { name: "عکس/front.jpg", data: Buffer.from("front") },
+      { name: "prompt.txt", data: Buffer.from("") },
+    ]);
+    assert.deepEqual(zipNames(zip), ["عکس/front.jpg", "prompt.txt"]);
+    assert.equal(zip.readUInt32LE(0), 0x04034b50, "starts with a local file header");
+    assert.equal(zip.readUInt32LE(18), 5, "the first file's size");
+    assert.equal(zip.readUInt32LE(14), 0xfefb62f6, "the first file's CRC-32");
   });
 });

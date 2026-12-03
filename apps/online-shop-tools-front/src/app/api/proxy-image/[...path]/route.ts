@@ -6,9 +6,11 @@ import { withSession } from "@/server/auth/session";
 import { bffError } from "@/server/bff/responses";
 
 /**
- * Streams a private image (pose/background/model photo) from the backend, with the access
- * token. Binary bodies can't go through the JSON-only `/api/proxy`: `HttpClient` always reads
- * the response as text/JSON, which would corrupt the bytes.
+ * Streams a private binary file from the backend, with the access token: an image
+ * (pose/background/model photo) or a download (a catalog item's or generation's zip — its
+ * `Content-Disposition`/`Content-Length` are passed on). Binary bodies can't go through the
+ * JSON-only `/api/proxy`: `HttpClient` always reads the response as text/JSON, which would
+ * corrupt the bytes.
  */
 export async function GET(
   request: NextRequest,
@@ -26,14 +28,15 @@ export async function GET(
       if (!upstreamResponse.ok || !upstreamResponse.body) {
         return new Response(null, { status: upstreamResponse.status });
       }
-      return new Response(upstreamResponse.body, {
-        status: upstreamResponse.status,
-        headers: {
-          "Content-Type":
-            upstreamResponse.headers.get("content-type") ?? "application/octet-stream",
-          "Cache-Control": "private, no-store",
-        },
+      const headers = new Headers({
+        "Content-Type": upstreamResponse.headers.get("content-type") ?? "application/octet-stream",
+        "Cache-Control": "private, no-store",
       });
+      for (const name of ["content-disposition", "content-length"]) {
+        const value = upstreamResponse.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      return new Response(upstreamResponse.body, { status: upstreamResponse.status, headers });
     });
   } catch (error) {
     return bffError(error);

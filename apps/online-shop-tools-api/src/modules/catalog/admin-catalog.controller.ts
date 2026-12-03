@@ -57,6 +57,14 @@ export class AdminCatalogController {
     return this.catalog.create(adminId, dto, files, { free: true });
   }
 
+  @Get(":id/download")
+  @ApiOperation({
+    summary: "A zip of everything the item used and made (photos, sheet, panels, prompt)",
+  })
+  download(@Param("id", ParseUUIDPipe) id: string) {
+    return this.catalog.adminArchive(id);
+  }
+
   @Get(":id")
   @ApiOperation({ summary: "One catalog item of any seller, with its AI totals" })
   detail(@Param("id", ParseUUIDPipe) id: string) {

@@ -1,12 +1,20 @@
 import { z } from "zod";
 
 import { paginatedResponse, toBackendPage } from "@/lib/backend-envelope";
+import { imageSrc } from "@/lib/image-src";
 import { useApiQuery } from "@/lib/query/api-hooks";
 
 import { jobStatusSchema, type GenerationsListParams } from "./schemas/generation.schema";
 
 /** The ONLY file that knows the backend's admin generations oversight API. */
 export const ADMIN_GENERATIONS_ENDPOINT = "/admin/generations";
+
+/**
+ * A generation with everything it used — result, catalog sheet/panels, model, pose, background,
+ * prompt — as one zip, through `/api/proxy-image` (binary, with the token).
+ */
+export const generationArchiveHref = (id: string) =>
+  imageSrc(`${ADMIN_GENERATIONS_ENDPOINT}/${id}/download`);
 
 export function toBackendListQuery(params: GenerationsListParams) {
   return {

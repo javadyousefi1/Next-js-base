@@ -4,6 +4,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, IsNull, Repository } from "typeorm";
 
+import { downloadArchive } from "../../common/helpers/download-archive";
 import { pageWindow, paginated } from "../../common/helpers/paginated";
 import { Background } from "../../entities/background.entity";
 import { CatalogItem } from "../../entities/catalog-item.entity";
@@ -118,6 +119,35 @@ export class GenerationService {
       aiCostUsd: totals?.costUsd ?? 0,
       aiDurationMs: totals?.durationMs ?? 0,
     };
+  }
+
+  /**
+   * Everything the generation used and made, in one zip: the catalog sheet and panels, the
+   * model's photos, the pose, the background, the picture and the prompt.
+   */
+  async adminArchive(id: string) {
+    const row = await this.generations.findOneBy({ id });
+    if (!row) throw new NotFoundException("Generation not found");
+    const { garmentKey, garmentPanelKeys, modelKeys, poseKey, backgroundKey } = row.inputs;
+    const prompt = await this.aiUsage.latestPromptText(generationJobs.referenceType, id);
+    return downloadArchive(
+      this.storage,
+      `generation-${id}.zip`,
+      [
+        ...(row.resultKey ? [{ name: "result", key: row.resultKey }] : []),
+        { name: "catalog/catalog-sheet", key: garmentKey },
+        ...Object.entries(garmentPanelKeys ?? {}).map(([view, key]) => ({
+          name: `catalog/panels/${view}`,
+          key,
+        })),
+        { name: "model/front", key: modelKeys.front },
+        { name: "model/left", key: modelKeys.left },
+        { name: "model/right", key: modelKeys.right },
+        { name: "pose", key: poseKey },
+        { name: "background", key: backgroundKey },
+      ],
+      prompt ? [{ name: "prompt.txt", text: prompt }] : [],
+    );
   }
 
   /**

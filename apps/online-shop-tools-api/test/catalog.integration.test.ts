@@ -35,6 +35,8 @@ import {
   testAi,
   testConfig,
   testGarment,
+  fileBytes,
+  zipNames,
   testPng,
 } from "./support/test-env";
 
@@ -296,6 +298,15 @@ describe("catalog pipeline (PostgreSQL)", { skip: skipWithoutTestDatabase }, () 
     const detail = await service.detail(ownerId, created.id);
     assert.equal(detail.status, "completed");
     assert.equal(detail.resultUrl, `signed:catalog/${created.id}/result.webp`);
+    const archive = await fileBytes(await service.adminArchive(created.id));
+    assert.deepEqual(zipNames(archive).sort(), [
+      "catalog-sheet.webp",
+      "panels/back.webp",
+      "panels/front.webp",
+      "panels/worn.webp",
+      "photos/front.png",
+      "photos/worn.png",
+    ]);
     assert.deepEqual(detail.panels, {
       front: `signed:catalog/${created.id}/panels/front.webp`,
       back: `signed:catalog/${created.id}/panels/back.webp`,

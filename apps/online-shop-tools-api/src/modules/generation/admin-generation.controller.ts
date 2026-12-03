@@ -44,6 +44,14 @@ export class AdminGenerationController {
     return this.generations.create(adminId, dto, { test: true });
   }
 
+  @Get(":id/download")
+  @ApiOperation({
+    summary: "A zip of everything the generation used and made (inputs, picture, prompt)",
+  })
+  download(@Param("id", ParseUUIDPipe) id: string) {
+    return this.generations.adminArchive(id);
+  }
+
   @Get(":id")
   @ApiOperation({ summary: "One generation of any seller, with its AI totals" })
   detail(@Param("id", ParseUUIDPipe) id: string) {

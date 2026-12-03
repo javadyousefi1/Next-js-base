@@ -135,3 +135,25 @@ export async function insertUser(db: DataSource, phone: string, credits = 1000):
   await db.query("INSERT INTO wallets (user_id, balance) VALUES ($1, $2)", [id, credits]);
   return id;
 }
+
+/** The file names in a zip archive, read from its central directory. */
+export function zipNames(zip: Buffer): string[] {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = zip.readUInt16LE(end + 10);
+  let at = zip.readUInt32LE(end + 16);
+  const names: string[] = [];
+  for (let index = 0; index < count; index++) {
+    const nameLength = zip.readUInt16LE(at + 28);
+    const extra = zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    names.push(zip.toString("utf8", at + 46, at + 46 + nameLength));
+    at += 46 + nameLength + extra;
+  }
+  return names;
+}
+
+/** The bytes of a StreamableFile response. */
+export async function fileBytes(file: { getStream(): NodeJS.ReadableStream }): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of file.getStream()) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
+}

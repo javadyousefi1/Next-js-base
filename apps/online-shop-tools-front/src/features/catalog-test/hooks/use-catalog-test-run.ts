@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { ROUTES } from "@/config/routes";
 import { formatCount, formatDuration, formatUsd } from "@/features/ai-calls/ai-call-format";
 import { useAiCallsListQuery } from "@/features/ai-calls/ai-calls.api";
+import { catalogItemArchiveHref } from "@/features/catalog-items/catalog-items.api";
 
 import { useCatalogTestItemQuery } from "../catalog-test.api";
 import { catalogTestSearchParams } from "../catalog-test.search-params";
@@ -99,6 +100,7 @@ export function useCatalogTestRun() {
       cost: formatUsd(call.costUsd),
       error: call.errorMessage,
     })),
+    archiveHref: id ? catalogItemArchiveHref(id) : null,
     allCallsHref: { pathname: ROUTES.aiCalls, query: { referenceId: id ?? "" } },
     reset: () => void setQuery({ item: null }),
   };

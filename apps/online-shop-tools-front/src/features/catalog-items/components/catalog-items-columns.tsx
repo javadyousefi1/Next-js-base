@@ -2,11 +2,14 @@
 
 import type { DataTableColumn } from "@repo/table/types";
 import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+import { DownloadIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 
 import { formatJalaliDate } from "@/lib/format-date";
 
+import { catalogItemArchiveHref } from "../catalog-items.api";
 import type { CatalogItem } from "../schemas/catalog-item.schema";
 
 const STATUS_VARIANT = {
@@ -86,6 +89,19 @@ export function useCatalogItemsColumns(): DataTableColumn<CatalogItem>[] {
       id: "createdAt",
       header: t("columns.createdAt"),
       cell: (row) => formatJalaliDate(row.createdAt),
+    },
+    {
+      id: "actions",
+      header: "",
+      cell: (row) => (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          render={<a href={catalogItemArchiveHref(row.id)} download aria-label={t("download")} />}
+        >
+          <DownloadIcon />
+        </Button>
+      ),
     },
   ];
 }
