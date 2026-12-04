@@ -43,11 +43,11 @@ export async function upstreamPasswordLogin(input: PasswordLoginInput) {
 }
 
 /**
- * Login without a password: the backend sends an SMS code (the response is ignored). There is no
- * resend endpoint, so "send the code again" is this call too.
+ * `POST /auth/request-otp` → 204: the backend sends an SMS code. There is no resend endpoint, so
+ * "send the code again" is this call too.
  */
 export function upstreamOtpSend(input: OtpSendInput) {
-  return upstream.post(AUTH_ENDPOINTS.login, toOtpSendBody(input), {
+  return upstream.post(AUTH_ENDPOINTS.requestOtp, toOtpSendBody(input), {
     schema: ignoredResponse,
   });
 }

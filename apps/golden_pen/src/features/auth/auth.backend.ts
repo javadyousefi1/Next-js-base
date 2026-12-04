@@ -19,6 +19,7 @@ import type {
 /** Relative to `API_BASE_URL` (server) or `/api/proxy` (browser). Token calls are server-only. */
 export const AUTH_ENDPOINTS = {
   login: "/auth/login",
+  requestOtp: "/auth/request-otp",
   register: "/auth/register",
   verifyOtp: "/auth/verify-otp",
   refresh: "/auth/refresh-token",
@@ -35,7 +36,7 @@ export function toPasswordLoginBody(input: PasswordLoginInput) {
   return { phoneNumber: input.phoneNumber, password: input.password };
 }
 
-/** Phone only (no `password`) → the backend sends an SMS code. Also how "resend" works. */
+/** `POST /auth/request-otp` body: the backend SMSes a code (204). Also how "resend" works. */
 export function toOtpSendBody(input: OtpSendInput) {
   return { phoneNumber: input.phoneNumber };
 }

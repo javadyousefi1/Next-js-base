@@ -36,7 +36,7 @@ Cross-feature refresh is explicit: a mutation that changes users or invite links
 
 ```
 password: POST /api/auth/login        → {phoneNumber, password} → {requiresOtp, tokens} → GET /users/me → cookies
-otp:      POST /api/auth/otp/send     → login without password (backend SMSes a code)
+otp:      POST /api/auth/otp/send     → POST /auth/request-otp {phoneNumber} → 204 (backend SMSes a code)
           POST /api/auth/otp/verify   → {phoneNumber, code} → Tokens → GET /users/me → cookies
           POST /api/auth/otp/resend   → same as send (no resend endpoint; 60 s cooldown in the UI)
 register: POST /api/auth/register     → {firstName, lastName, phone, roleId, password} → Tokens → signed in (no OTP)

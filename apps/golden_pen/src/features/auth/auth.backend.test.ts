@@ -127,7 +127,7 @@ describe("request helpers", () => {
     });
   });
 
-  test("OTP send (and resend) is a login without a password", () => {
+  test("OTP send (and resend) posts the phone to request-otp", () => {
     expect(toOtpSendBody({ phoneNumber: "09120000000" })).toEqual({ phoneNumber: "09120000000" });
   });
 

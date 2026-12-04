@@ -151,6 +151,14 @@ const meHandler = ({ request }: { request: Request }) => {
 export const handlers = [
   ...clientsHandlers,
 
+  http.post(url(AUTH_ENDPOINTS.requestOtp), async ({ request }) => {
+    await delay(RESPONSE_DELAY_MS);
+    const body = (await request.json()) as { phoneNumber?: string };
+    if (!findByPhone(body.phoneNumber)) return problem(404, "User not found", "Users.NotFound");
+    // The mock "sends" MOCK_OTP_CODE.
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.post(url(AUTH_ENDPOINTS.login), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
     const body = (await request.json()) as { phoneNumber?: string; password?: string | null };
