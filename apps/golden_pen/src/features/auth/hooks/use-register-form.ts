@@ -1,50 +1,44 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
 
 import { useRegisterMutation } from "../auth.api";
 import { registerInputSchema, type RegisterInput } from "../schemas/auth.schema";
 import { useAuthMessages } from "./use-auth-messages";
+import { useSignInSuccess } from "./use-sign-in-success";
 
-/**
- * Registration, two steps: the details (→ the backend sends an SMS code), then the code
- * (`useOtpVerify`), which signs the new user in. `changeNumber` goes back to the first step.
- */
+/** Registration: one step. The backend answers with tokens, so the new user is signed in. */
 export function useRegisterForm() {
   // react-hook-form keeps mutable state in refs; opt this hook out of React Compiler memoization.
   "use no memo";
 
   const messages = useAuthMessages();
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const onSignedIn = useSignInSuccess();
 
   const form = useForm<RegisterInput>({
     resolver: zodResolver(registerInputSchema),
-    defaultValues: { firstName: "", lastName: "", phoneNumber: "" },
+    defaultValues: { firstName: "", lastName: "", phoneNumber: "", password: "" },
   });
 
   const mutation = useRegisterMutation();
 
-  const submit = form.handleSubmit((values) =>
-    mutation.mutate(values, { onSuccess: () => setSentTo(values.phoneNumber) }),
-  );
+  const submit = form.handleSubmit((values) => mutation.mutate(values, { onSuccess: onSignedIn }));
 
   const fieldError = (name: keyof RegisterInput) =>
     messages.fieldError(form.formState.errors[name]?.message);
 
   return {
-    /** The phone the code was sent to; `null` while the details step is shown. */
-    sentTo,
-    changeNumber: () => setSentTo(null),
     register: form.register,
     onSubmit: (event: FormEvent<HTMLFormElement>) => void submit(event),
     errors: {
       firstName: fieldError("firstName"),
       lastName: fieldError("lastName"),
       phoneNumber: fieldError("phoneNumber"),
+      password: fieldError("password"),
     },
     formError: messages.formError(mutation.error),
-    isSubmitting: mutation.isPending,
+    isSubmitting: mutation.isPending || mutation.isSuccess,
   };
 }

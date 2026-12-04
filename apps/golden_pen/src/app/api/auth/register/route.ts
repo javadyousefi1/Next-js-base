@@ -1,17 +1,20 @@
 import type { NextRequest } from "next/server";
 
 import { registerInputSchema } from "@/features/auth/schemas/auth.schema";
+import { setAuthCookies } from "@/server/auth/cookies";
 import { upstreamRegister } from "@/server/auth/upstream-auth";
 import { bffError, bffJson } from "@/server/bff/responses";
 
-/** BFF registration: the backend sends an SMS code; the user signs in with `/api/auth/otp/verify`. */
+/** BFF registration: the backend answers with tokens, so the new user is signed in (cookies set). */
 export async function POST(request: NextRequest) {
   const input = registerInputSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return bffJson({ message: "Invalid input" }, { status: 400 });
 
   try {
-    await upstreamRegister(input.data);
-    return bffJson({ ok: true });
+    const { user, tokens } = await upstreamRegister(input.data);
+    const response = bffJson({ user });
+    setAuthCookies(response.cookies, tokens);
+    return response;
   } catch (error) {
     return bffError(error);
   }

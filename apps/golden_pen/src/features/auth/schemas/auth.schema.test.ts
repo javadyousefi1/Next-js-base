@@ -51,10 +51,18 @@ describe("registerInputSchema", () => {
       firstName: " ",
       lastName: "",
       phoneNumber: "09123456789",
+      password: "secret",
     });
     expect(result.error?.issues.map((issue) => issue.message)).toEqual([
       "firstNameRequired",
       "lastNameRequired",
     ]);
+  });
+
+  test("needs a password", () => {
+    const base = { firstName: "Ada", lastName: "L", phoneNumber: "09123456789" };
+    const result = registerInputSchema.safeParse({ ...base, password: "" });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual(["passwordRequired"]);
+    expect(registerInputSchema.safeParse({ ...base, password: "secret" }).success).toBe(true);
   });
 });

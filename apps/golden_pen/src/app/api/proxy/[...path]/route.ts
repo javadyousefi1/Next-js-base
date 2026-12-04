@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { AUTH_ENDPOINTS, authorizationHeader } from "@/features/auth/auth.backend";
+import { authorizationHeader } from "@/features/auth/auth.backend";
 import { withSession } from "@/server/auth/session";
 import { bffError, bffJson } from "@/server/bff/responses";
 import { upstream } from "@/server/http/upstream";
@@ -8,7 +8,7 @@ import { upstream } from "@/server/http/upstream";
 /**
  * BFF proxy: `/api/proxy/<path>` → `${API_BASE_URL}/<path>`.
  * Adds the access token from the httpOnly cookie and forwards the JSON response (an upstream
- * 401 ends the session). The browser never sees a token. (JSON APIs only — no file streaming.)
+ * 401 triggers one refresh and retry, then ends the session). The browser never sees a token. (JSON APIs only — no file streaming.)
  */
 /**
  * Token-issuing endpoints are only reachable through `/api/auth/*`, which stores the token in
@@ -17,19 +17,30 @@ import { upstream } from "@/server/http/upstream";
  */
 const BLOCKED_PATHS = new Set<string>(
   [
-    AUTH_ENDPOINTS.login,
-    AUTH_ENDPOINTS.register,
-    AUTH_ENDPOINTS.verifyOtp,
-    AUTH_ENDPOINTS.registerByInviteLink,
+    "/Authentication/Login",
+    "/Authentication/Register",
+    "/Authentication/VerifyOtp",
+    "/Authentication/RegisterByInviteLink",
   ].map((path) => path.toLowerCase()),
 );
+
+/** Every `auth/*` and `backoffice/auth/*` path issues or rotates tokens (lowercased). */
+const BLOCKED_PREFIXES = ["/auth/", "/backoffice/auth/"];
+
+function isBlocked(path: string): boolean {
+  const lower = path.toLowerCase();
+  return (
+    BLOCKED_PATHS.has(lower) ||
+    BLOCKED_PREFIXES.some((prefix) => lower.startsWith(prefix) || `${lower}/` === prefix)
+  );
+}
 
 async function forward(request: NextRequest, context: RouteContext<"/api/proxy/[...path]">) {
   const { path } = await context.params;
   if (path.some((segment) => segment === "." || segment === "..")) {
     return bffJson({ message: "Invalid path" }, { status: 400 });
   }
-  if (BLOCKED_PATHS.has(`/${path.filter(Boolean).join("/")}`.toLowerCase())) {
+  if (isBlocked(`/${path.filter(Boolean).join("/")}`)) {
     return bffJson({ message: "Not found" }, { status: 404 });
   }
 

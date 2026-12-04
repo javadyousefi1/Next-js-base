@@ -3,6 +3,9 @@ import { expect, type Page } from "@playwright/test";
 /** Demo admin served by the MSW mock API (src/mocks/db.ts). */
 export const DEMO_USER = { phoneNumber: "09120000000", password: "admin123" } as const;
 
+/** Seeded lawyer of the mock API. */
+export const LAWYER_USER = { phoneNumber: "09121111111", password: "lawyer123" } as const;
+
 /** The SMS code the mock API accepts for every phone number. */
 export const OTP_CODE = "123456";
 
@@ -30,18 +33,14 @@ export async function waitForHydration(page: Page) {
 /**
  * Registers a fresh user through the BFF and signs them in (the cookie lands in the page's
  * context), so a test can change data without touching the shared demo admin that other specs
- * read. The new user has no roles, so they are not a super-admin.
+ * read. The new user is a lawyer, not a super-admin. Registration signs in by itself.
  */
 export async function registerNewUser(page: Page) {
   const phoneNumber = `0912${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
   const register = await page.request.post("/api/auth/register", {
-    data: { firstName: "سارا", lastName: "محمدی", phoneNumber },
+    data: { firstName: "سارا", lastName: "محمدی", phoneNumber, password: "secret123" },
   });
   expect(register.ok()).toBe(true);
-  const verify = await page.request.post("/api/auth/otp/verify", {
-    data: { phoneNumber, code: OTP_CODE },
-  });
-  expect(verify.ok()).toBe(true);
 }
 
 /** `registerNewUser`, then opens a page that has a form (hydrated before the test goes on). */

@@ -38,6 +38,7 @@ export const registerInputSchema = z.object({
   firstName: z.string().trim().min(1, { error: "firstNameRequired" }),
   lastName: z.string().trim().min(1, { error: "lastNameRequired" }),
   phoneNumber: phoneNumberSchema,
+  password: z.string().min(1, { error: "passwordRequired" }),
 });
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 
@@ -53,12 +54,17 @@ export const sessionUserSchema = z.object({
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
-/** Response of our BFF `/api/auth/login` and `/api/auth/otp/verify`. */
+/** Response of our BFF `/api/auth/login`, `/api/auth/otp/verify` and `/api/auth/register`. */
 export const sessionResponseSchema = z.object({ user: sessionUserSchema });
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 
 /** Response of the BFF routes that only trigger something (SMS code, logout). */
 export const okResponseSchema = z.object({ ok: z.literal(true) });
 
-/** The backend session token (server only — never sent to the browser). */
-export type SessionToken = { accessToken: string; expiresInSeconds?: number };
+/** The backend token pair (server only — never sent to the browser) with the JWT lifetimes, if known. */
+export type SessionTokens = {
+  accessToken: string;
+  refreshToken: string;
+  accessExpiresInSeconds?: number;
+  refreshExpiresInSeconds?: number;
+};

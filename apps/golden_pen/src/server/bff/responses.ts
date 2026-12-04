@@ -17,10 +17,18 @@ export function bffJson(body: unknown, { status = 200 }: { status?: number } = {
     : NextResponse.json(body, { status, headers: NO_STORE });
 }
 
-/** The `errors` array of an upstream error body (`undefined` when it has none). */
-function upstreamErrors(details: unknown): unknown[] | undefined {
-  if (!details || typeof details !== "object" || !("errors" in details)) return undefined;
-  return Array.isArray(details.errors) ? (details.errors as unknown[]) : undefined;
+/**
+ * The error list of an upstream error body: the old `errors` array (`{ code, message }`), else the
+ * new problem shape (`title` = code, `detail` = message) as a one-entry list. `undefined` when none.
+ */
+function upstreamErrors(details: unknown, message: string): unknown[] | undefined {
+  if (!details || typeof details !== "object") return undefined;
+  if ("errors" in details && Array.isArray(details.errors)) return details.errors as unknown[];
+  const hasDetail = "detail" in details && typeof details.detail === "string";
+  if (hasDetail && "title" in details && typeof details.title === "string") {
+    return [{ code: details.title, message }];
+  }
+  return undefined;
 }
 
 /**
@@ -39,8 +47,8 @@ export function bffError(error: unknown): NextResponse {
   const headers: Record<string, string> = { ...NO_STORE };
   if (apiError.retryAfterSeconds) headers["Retry-After"] = String(apiError.retryAfterSeconds);
 
-  // 4xx: the upstream `errors` (ProblemDetails: `{ code, message }`) too, so the browser can map error codes.
-  const errors = status < 500 ? upstreamErrors(apiError.details) : undefined;
+  // 4xx: the upstream error codes (ProblemDetails `errors[]` or `title`) too, so the browser can map error codes.
+  const errors = status < 500 ? upstreamErrors(apiError.details, message) : undefined;
   const response = NextResponse.json(errors ? { message, errors } : { message }, {
     status,
     headers,

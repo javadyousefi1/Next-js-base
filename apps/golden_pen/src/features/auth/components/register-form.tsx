@@ -8,16 +8,11 @@ import { Spinner } from "@repo/ui/components/spinner";
 import { useTranslations } from "next-intl";
 
 import { useRegisterForm } from "../hooks/use-register-form";
-import { OtpVerifyForm } from "./otp-verify-form";
 
-/** Registration: first name, last name, phone, then the SMS code that signs the user in. */
+/** Registration: first name, last name, phone, then the password. */
 export function RegisterForm() {
   const t = useTranslations("Auth");
   const form = useRegisterForm();
-
-  if (form.sentTo) {
-    return <OtpVerifyForm phoneNumber={form.sentTo} onChangeNumber={form.changeNumber} />;
-  }
 
   return (
     <form method="post" noValidate onSubmit={form.onSubmit} className="flex flex-col gap-6">
@@ -55,6 +50,17 @@ export function RegisterForm() {
             {...form.register("phoneNumber")}
           />
           <FieldError>{form.errors.phoneNumber}</FieldError>
+        </Field>
+        <Field data-invalid={Boolean(form.errors.password)}>
+          <FieldLabel htmlFor="register-password">{t("password")}</FieldLabel>
+          <Input
+            id="register-password"
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={Boolean(form.errors.password)}
+            {...form.register("password")}
+          />
+          <FieldError>{form.errors.password}</FieldError>
         </Field>
       </FieldGroup>
 

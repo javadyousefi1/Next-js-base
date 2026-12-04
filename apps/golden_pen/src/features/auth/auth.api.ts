@@ -84,7 +84,9 @@ export const useRegisterMutation = () =>
     method: "POST",
     url: API_ROUTES.auth.register,
     body: (input: RegisterInput) => input,
-    schema: okResponseSchema,
+    schema: sessionResponseSchema,
+    onSuccess: ({ user }, _input, queryClient) =>
+      queryClient.setQueryData(authKeys.session(), user),
     silent: true,
   });
 

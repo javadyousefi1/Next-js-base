@@ -5,15 +5,15 @@ import { setAuthCookies } from "@/server/auth/cookies";
 import { upstreamPasswordLogin } from "@/server/auth/upstream-auth";
 import { bffError, bffJson } from "@/server/bff/responses";
 
-/** BFF password login: validates input, stores the token in an httpOnly cookie. */
+/** BFF password login: validates input, stores the tokens in httpOnly cookies. */
 export async function POST(request: NextRequest) {
   const input = passwordLoginInputSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return bffJson({ message: "Invalid input" }, { status: 400 });
 
   try {
-    const { user, token } = await upstreamPasswordLogin(input.data);
+    const { user, tokens } = await upstreamPasswordLogin(input.data);
     const response = bffJson({ user });
-    setAuthCookies(response.cookies, token);
+    setAuthCookies(response.cookies, tokens);
     return response;
   } catch (error) {
     return bffError(error);

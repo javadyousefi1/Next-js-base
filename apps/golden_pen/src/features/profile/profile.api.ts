@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { API_ROUTES } from "@/config/routes";
 import { authKeys } from "@/features/auth/auth.api";
-import { AUTH_ENDPOINTS, ignoredResponse } from "@/features/auth/auth.backend";
+import { ignoredResponse } from "@/features/auth/auth.backend";
 import { bffClient } from "@/lib/http/client";
 import { useApiMutation, useApiQuery } from "@/lib/query/api-hooks";
 
@@ -25,7 +25,8 @@ import {
  */
 
 /** Relative to `API_BASE_URL` on the server, or to `/api/proxy` in the browser (BFF). */
-export const PROFILE_ENDPOINT = AUTH_ENDPOINTS.me;
+/** Not migrated to `/users/me` yet: the profile page keeps the old path. */
+export const PROFILE_ENDPOINT = "/User/Get";
 export const UPDATE_ENDPOINT = "/User/Update";
 
 export const UPDATE_TYPE = { info: 1, identity: 2 } as const;

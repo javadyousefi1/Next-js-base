@@ -5,62 +5,62 @@ import type {
   OtpVerifyInput,
   PasswordLoginInput,
   RegisterInput,
-  SessionToken,
+  SessionTokens,
   SessionUser,
 } from "./schemas/auth.schema";
 
 /**
  * The ONLY file that knows the backend's auth API: phone number + password or SMS code (OTP),
- * answered with ONE JWT (no refresh token, no logout endpoint). A new backend → change this file
- * (+ the MSW mock), nothing else. It is imported by the browser too (`meResponse`): no env and
- * no secrets here.
+ * answered with a token pair (`{ accessToken, refreshToken }`); refresh and logout endpoints. A
+ * new backend → change this file (+ the MSW mock), nothing else. It is imported by the browser
+ * too (`meResponse`): no env and no secrets here.
  */
 
 /** Relative to `API_BASE_URL` (server) or `/api/proxy` (browser). Token calls are server-only. */
 export const AUTH_ENDPOINTS = {
-  login: "/Authentication/Login",
-  register: "/Authentication/Register",
-  verifyOtp: "/Authentication/VerifyOtp",
-  resendOtp: "/Authentication/ResendOtp",
-  registerByInviteLink: "/Authentication/RegisterByInviteLink",
-  me: "/User/Get",
+  login: "/auth/login",
+  register: "/auth/register",
+  verifyOtp: "/auth/verify-otp",
+  refresh: "/auth/refresh-token",
+  logout: "/auth/logout",
+  registerByInviteLink: "/auth/register-by-invite-link",
+  me: "/users/me",
 } as const;
 
-/**
- * Role given to a newly registered user. The value is a guess: confirm the
- * right role id with the backend team before going live.
- */
-export const REGISTER_ROLE_ID = 1;
-
-/** Every upstream request is a back-office request. */
-export const backOfficeHeader = { "back-office": "true" };
+/** Role given to a newly registered user: 2 = lawyer (this panel registers lawyers). */
+export const REGISTER_ROLE_ID = 2;
 
 /** Phone + password → the backend's login request body. */
 export function toPasswordLoginBody(input: PasswordLoginInput) {
   return { phoneNumber: input.phoneNumber, password: input.password };
 }
 
-/** Phone only (`password: null`) → the backend sends an SMS code. */
+/** Phone only (no `password`) → the backend sends an SMS code. Also how "resend" works. */
 export function toOtpSendBody(input: OtpSendInput) {
-  return { phoneNumber: input.phoneNumber, password: null };
+  return { phoneNumber: input.phoneNumber };
 }
 
 export function toVerifyOtpBody(input: OtpVerifyInput) {
   return { phoneNumber: input.phoneNumber, code: input.code };
 }
 
-export function toResendOtpBody(input: OtpSendInput) {
-  return { phoneNumber: input.phoneNumber };
-}
-
-/** Registration has no password: the user signs in with the SMS code that follows. */
+/** Registration answers with tokens directly: the user is signed in, no SMS step. */
 export function toRegisterBody(input: RegisterInput) {
   return {
     firstName: input.firstName,
     lastName: input.lastName,
     phone: input.phoneNumber,
     roleId: REGISTER_ROLE_ID,
+    password: input.password,
   };
+}
+
+export function toRefreshBody(refreshToken: string) {
+  return { refreshToken };
+}
+
+export function toLogoutBody(refreshToken: string) {
+  return { refreshToken };
 }
 
 /** How the backend authenticates a request with an access token. */
@@ -69,7 +69,7 @@ export function authorizationHeader(accessToken: string) {
 }
 
 /** Seconds until the JWT's `exp` claim (`undefined` when it is not a decodable JWT or has none). */
-function secondsUntilExpiry(token: string): number | undefined {
+export function secondsUntilExpiry(token: string): number | undefined {
   try {
     const payload = token.split(".")[1];
     if (!payload) return undefined;
@@ -83,13 +83,26 @@ function secondsUntilExpiry(token: string): number | undefined {
   }
 }
 
-/** Login / VerifyOtp response `{ token }` → the app's `SessionToken`. */
-export const tokenResponse = z
-  .object({ token: z.string().min(1) })
-  .transform(({ token }): SessionToken => ({
-    accessToken: token,
-    expiresInSeconds: secondsUntilExpiry(token),
-  }));
+const backendTokens = z.object({
+  accessToken: z.string().min(1),
+  refreshToken: z.string().min(1),
+});
+
+/** `Tokens` → the app's `SessionTokens` (with the lifetimes read from the JWTs). */
+export const tokensResponse = backendTokens.transform(
+  ({ accessToken, refreshToken }): SessionTokens => ({
+    accessToken,
+    refreshToken,
+    accessExpiresInSeconds: secondsUntilExpiry(accessToken),
+    refreshExpiresInSeconds: secondsUntilExpiry(refreshToken),
+  }),
+);
+
+/** Login response: `tokens` with a password, `null` + `requiresOtp` when an SMS code was sent. */
+export const loginResponse = z.object({
+  requiresOtp: z.boolean(),
+  tokens: tokensResponse.nullable(),
+});
 
 const backendUser = z.object({
   info: z.object({
@@ -103,7 +116,7 @@ const backendUser = z.object({
   }),
 });
 
-/** `GetUserRsDto` (`GET /User/Get`) → the signed-in user. `info.id` is optional upstream. */
+/** `MeResponse` (`GET /users/me`) → the signed-in user. */
 export const meResponse = backendUser.transform(({ info }): SessionUser => {
   const firstName = info.firstName ?? "";
   const lastName = info.lastName ?? "";
@@ -118,5 +131,5 @@ export const meResponse = backendUser.transform(({ info }): SessionUser => {
   };
 });
 
-/** Responses we don't read: the SMS-sending calls (a body may be empty, 204, or anything). */
+/** Responses we don't read: SMS-sending and logout calls (a body may be empty, 204, or anything). */
 export const ignoredResponse = z.unknown();

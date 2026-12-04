@@ -23,33 +23,36 @@ Cross-feature refresh is explicit: a mutation that changes users or invite links
 
 ## Back-office API
 
-- Every upstream request sends the header `back-office: true` (`backOfficeHeader` in
-  `features/auth/auth.backend.ts`, applied in `src/server/http/upstream.ts`).
+- No special header: the super-admin calls go under `/backoffice`, the lawyer calls have no prefix (new API,
+  spec `frontend-api.md`). Only auth is migrated (`/auth/*`, `GET /users/me`); `/users`, `/invite-links`,
+  `/identity-requests` and `/profile` still use the old `/User/*` paths (and their mocks) until their phase.
 - `features/auth/auth.backend.ts` is the ONLY file that knows the backend's auth contract
-  (swagger: `/Authentication/*`, `/User/Get`). Endpoint paths live in the feature that owns them (`AUTH_ENDPOINTS`, `USERS_ENDPOINT`, …).
-- `REGISTER_ROLE_ID` (the role of a new user) is a guess: confirm it with the backend.
+  (`/auth/login|verify-otp|register|refresh-token|logout`, `/users/me`). Endpoint paths live in the feature that owns them (`AUTH_ENDPOINTS`, `USERS_ENDPOINT`, …).
+- `REGISTER_ROLE_ID = 2` (lawyer): this panel registers lawyers. Roles: `super-admin`, `lawyer`, `intern`, `client`.
+- Errors are problem responses: `title` = code, `detail` = message (`bffError` also forwards the old `errors[].code`).
 
-## Auth (BFF + one httpOnly cookie)
+## Auth (BFF + two httpOnly cookies)
 
 ```
-password: POST /api/auth/login        → Login {phoneNumber, password} → {token} → GET /User/Get → cookie
-otp:      POST /api/auth/otp/send     → Login {phoneNumber, password: null} (backend SMSes a code)
-          POST /api/auth/otp/verify   → VerifyOtp {phoneNumber, code} → {token} → GET /User/Get → cookie
-          POST /api/auth/otp/resend   → ResendOtp {phoneNumber}   (60 s cooldown in the UI)
-register: POST /api/auth/register     → Register {firstName, lastName, phone, roleId} → code → otp/verify
-logout:   POST /api/auth/logout       → clears the cookie
+password: POST /api/auth/login        → {phoneNumber, password} → {requiresOtp, tokens} → GET /users/me → cookies
+otp:      POST /api/auth/otp/send     → login without password (backend SMSes a code)
+          POST /api/auth/otp/verify   → {phoneNumber, code} → Tokens → GET /users/me → cookies
+          POST /api/auth/otp/resend   → same as send (no resend endpoint; 60 s cooldown in the UI)
+register: POST /api/auth/register     → {firstName, lastName, phone, roleId, password} → Tokens → signed in (no OTP)
+logout:   POST /api/auth/logout       → best-effort POST /auth/logout {refreshToken}, clears both cookies
 ```
 
-- One JWT, no refresh token, no logout endpoint upstream: the session ends when the JWT expires
-  (cookie `maxAge` from its `exp`, else `AUTH_TOKEN_TTL_SECONDS`) or on any upstream 401.
-- `/api/proxy/*` adds the Bearer token; the token-issuing endpoints are blocked there.
+- Cookies `access_token` (maxAge from its JWT `exp`) and `refresh_token` (its `exp`, else `REFRESH_TOKEN_TTL_SECONDS`).
+- Refresh is server side only (`server/auth/refresh.ts`, deduped per refresh token in-process because it rotates):
+  `withSession` refreshes when the access cookie is missing, or once after an upstream 401 and retries once; a
+  failed refresh ends the session (`bffError` clears both cookies). `proxy.ts` treats either cookie as signed in.
+- `/api/proxy/*` adds the Bearer token; every `auth/*` and `backoffice/auth/*` path (and the old token endpoints) is blocked there.
 - No rate limiting here: the backend is expected to throttle SMS.
 
 ## Mocks (`API_MOCKING=enabled`: e2e tests and demos; `.env.example` uses the real API)
 
-MSW in `src/mocks` imitates the API and requires the `back-office: true` header. Admin
-`09120000000` / `admin123`; the SMS code of every phone is `123456`; a registered phone is stored
-unverified until its code is verified.
+MSW in `src/mocks` imitates the API. Super-admin `09120000000` / `admin123`, lawyer `09121111111` / `lawyer123`;
+the SMS code of every phone is `123456`; refresh tokens rotate (a reused one is rejected); a registered user is a lawyer.
 
 ## Users table
 

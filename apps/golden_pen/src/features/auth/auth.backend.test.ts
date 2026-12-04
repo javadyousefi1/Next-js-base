@@ -2,15 +2,16 @@ import { describe, expect, test } from "bun:test";
 
 import {
   authorizationHeader,
-  backOfficeHeader,
+  loginResponse,
   meResponse,
   REGISTER_ROLE_ID,
+  toLogoutBody,
   toOtpSendBody,
   toPasswordLoginBody,
+  toRefreshBody,
   toRegisterBody,
-  toResendOtpBody,
   toVerifyOtpBody,
-  tokenResponse,
+  tokensResponse,
 } from "./auth.backend";
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -20,27 +21,52 @@ function jwt(payload: object) {
   return `${encode({ alg: "none" })}.${encode(payload)}.sig`;
 }
 
-describe("tokenResponse", () => {
-  test("reads the lifetime from the JWT `exp` claim", () => {
-    const exp = Math.floor(Date.now() / 1000) + 3600;
-    const token = jwt({ sub: "1", exp });
-    const result = tokenResponse.parse({ token });
-    expect(result.accessToken).toBe(token);
-    expect(result.expiresInSeconds).toBeGreaterThan(3590);
-    expect(result.expiresInSeconds).toBeLessThanOrEqual(3600);
+describe("tokensResponse", () => {
+  test("reads both lifetimes from the JWT `exp` claims", () => {
+    const now = Math.floor(Date.now() / 1000);
+    const accessToken = jwt({ sub: "1", exp: now + 3600 });
+    const refreshToken = jwt({ sub: "1", exp: now + 86_400 });
+    const result = tokensResponse.parse({ accessToken, refreshToken });
+    expect(result.accessToken).toBe(accessToken);
+    expect(result.refreshToken).toBe(refreshToken);
+    expect(result.accessExpiresInSeconds).toBeGreaterThan(3590);
+    expect(result.accessExpiresInSeconds).toBeLessThanOrEqual(3600);
+    expect(result.refreshExpiresInSeconds).toBeGreaterThan(86_390);
   });
 
-  test("leaves the lifetime undefined without an `exp` claim", () => {
-    expect(tokenResponse.parse({ token: jwt({ sub: "1" }) }).expiresInSeconds).toBeUndefined();
-  });
-
-  test("leaves the lifetime undefined for a token that is not a JWT", () => {
-    expect(tokenResponse.parse({ token: "garbage" }).expiresInSeconds).toBeUndefined();
-    expect(tokenResponse.parse({ token: "a.!!!.c" }).expiresInSeconds).toBeUndefined();
+  test("leaves a lifetime undefined without an `exp` claim or for a token that is not a JWT", () => {
+    const result = tokensResponse.parse({
+      accessToken: jwt({ sub: "1" }),
+      refreshToken: "garbage",
+    });
+    expect(result.accessExpiresInSeconds).toBeUndefined();
+    expect(result.refreshExpiresInSeconds).toBeUndefined();
+    expect(
+      tokensResponse.parse({ accessToken: "a.!!!.c", refreshToken: "x" }).accessExpiresInSeconds,
+    ).toBeUndefined();
   });
 
   test("an empty token is rejected", () => {
-    expect(tokenResponse.safeParse({ token: "" }).success).toBe(false);
+    expect(tokensResponse.safeParse({ accessToken: "", refreshToken: "r" }).success).toBe(false);
+    expect(tokensResponse.safeParse({ accessToken: "a", refreshToken: "" }).success).toBe(false);
+  });
+});
+
+describe("loginResponse", () => {
+  test("with a password the tokens are set", () => {
+    const result = loginResponse.parse({
+      requiresOtp: false,
+      tokens: { accessToken: "a", refreshToken: "r" },
+    });
+    expect(result.requiresOtp).toBe(false);
+    expect(result.tokens?.refreshToken).toBe("r");
+  });
+
+  test("without a password an SMS code is required and tokens are null", () => {
+    expect(loginResponse.parse({ requiresOtp: true, tokens: null })).toEqual({
+      requiresOtp: true,
+      tokens: null,
+    });
   });
 });
 
@@ -51,7 +77,7 @@ describe("meResponse", () => {
     firstName: "Ada",
     lastName: "Lovelace",
     phoneNumber: "09120000000",
-    roles: ["Admin"],
+    roles: ["super-admin"],
     email: null,
     username: null,
     avatarUrl: null,
@@ -64,7 +90,7 @@ describe("meResponse", () => {
       firstName: "Ada",
       lastName: "Lovelace",
       phoneNumber: "09120000000",
-      roles: ["Admin"],
+      roles: ["super-admin"],
       avatarUrl: null,
     });
   });
@@ -101,34 +127,38 @@ describe("request helpers", () => {
     });
   });
 
-  test("OTP send is a login with `password: null`", () => {
-    expect(toOtpSendBody({ phoneNumber: "09120000000" })).toEqual({
-      phoneNumber: "09120000000",
-      password: null,
-    });
+  test("OTP send (and resend) is a login without a password", () => {
+    expect(toOtpSendBody({ phoneNumber: "09120000000" })).toEqual({ phoneNumber: "09120000000" });
   });
 
-  test("verify and resend bodies", () => {
+  test("verify, refresh and logout bodies", () => {
     expect(toVerifyOtpBody({ phoneNumber: "09120000000", code: "123456" })).toEqual({
       phoneNumber: "09120000000",
       code: "123456",
     });
-    expect(toResendOtpBody({ phoneNumber: "09120000000" })).toEqual({ phoneNumber: "09120000000" });
+    expect(toRefreshBody("rt")).toEqual({ refreshToken: "rt" });
+    expect(toLogoutBody("rt")).toEqual({ refreshToken: "rt" });
   });
 
-  test("register sends `phone` and the role id, and no password", () => {
-    const body = toRegisterBody({ firstName: "Ada", lastName: "L", phoneNumber: "09120000000" });
-    expect(body).toEqual({
+  test("register sends `phone`, the lawyer role id and the password", () => {
+    expect(
+      toRegisterBody({
+        firstName: "Ada",
+        lastName: "L",
+        phoneNumber: "09120000000",
+        password: "pw",
+      }),
+    ).toEqual({
       firstName: "Ada",
       lastName: "L",
       phone: "09120000000",
       roleId: REGISTER_ROLE_ID,
+      password: "pw",
     });
-    expect("password" in body).toBe(false);
+    expect(REGISTER_ROLE_ID).toBe(2);
   });
 
-  test("headers", () => {
+  test("the bearer header", () => {
     expect(authorizationHeader("at")).toEqual({ Authorization: "Bearer at" });
-    expect(backOfficeHeader).toEqual({ "back-office": "true" });
   });
 });

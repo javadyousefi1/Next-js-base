@@ -9,7 +9,7 @@ import {
   CREATE_INVITE_LINK_ENDPOINT,
   INVITE_LINKS_ENDPOINT,
 } from "@/features/invite-links/invite-links.api";
-import { UPDATE_ENDPOINT } from "@/features/profile/profile.api";
+import { PROFILE_ENDPOINT, UPDATE_ENDPOINT } from "@/features/profile/profile.api";
 import { UPLOAD_ENDPOINT } from "@/features/profile/profile.backend";
 import { PAGE_INDEX_BASE, USERS_ENDPOINT } from "@/features/users/users.api";
 
@@ -24,9 +24,9 @@ import { emptyIdentity, identityResponse, MOCK_CITIES, MOCK_PROVINCES } from "./
 import { mockListedUsers } from "./users-data";
 
 /**
- * MSW handlers that imitate the back-office API (Authentication + User). They answer the
- * server-side requests our BFF makes to `API_BASE_URL`. Every handler requires the header
- * `back-office: true`, like the real API's back-office mode.
+ * MSW handlers that imitate the API: the new `/auth/*` + `/users/me`, and the old `/User/*` paths
+ * of the pages not migrated yet. They answer the server-side requests our BFF makes to
+ * `API_BASE_URL`.
  */
 const url = (path: string) => `${env.API_BASE_URL.replace(/\/$/, "")}${path}`;
 
@@ -58,15 +58,32 @@ const IDENTITY_VERIFIED = 3;
 /** verify → Verified (3), reject → Rejected (4), revoke → Revoked (5). */
 const IDENTITY_REVIEW_STATUS: Record<number, number> = { 2: 3, 3: 4, 4: 5 };
 
-const TOKEN_HOURS = 24;
+const ACCESS_TOKEN_MINUTES = 60;
+const REFRESH_TOKEN_DAYS = 30;
 const RESPONSE_DELAY_MS = 150;
+
+/** `roleId` of `POST /auth/register` → the role string on the token. There is no id 4. */
+const ROLE_BY_ID: Record<number, string> = {
+  1: "super-admin",
+  2: "lawyer",
+  3: "intern",
+  5: "client",
+};
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-/** An unsigned, JWT-shaped token: `header.payload.signature` (base64url), payload `{ sub, exp }`. */
-function issueToken(user: MockUser) {
-  const exp = Math.floor(Date.now() / 1000) + TOKEN_HOURS * 3600;
-  return `${encode({ alg: "none", typ: "JWT" })}.${encode({ sub: user.id, exp })}.mock`;
+/** An unsigned, JWT-shaped token: `header.payload.signature` (base64url), payload `{ sub, exp, jti }`. */
+function jwtFor(user: MockUser, lifetimeSeconds: number) {
+  const exp = Math.floor(Date.now() / 1000) + lifetimeSeconds;
+  const claims = { sub: user.id, exp, jti: crypto.randomUUID() };
+  return `${encode({ alg: "none", typ: "JWT" })}.${encode(claims)}.mock`;
+}
+
+/** A fresh `Tokens` pair; the refresh token is remembered so refresh and logout can spend it. */
+function issueTokens(user: MockUser) {
+  const refreshToken = jwtFor(user, REFRESH_TOKEN_DAYS * 24 * 3600);
+  db.refreshTokens.set(refreshToken, user.id);
+  return { accessToken: jwtFor(user, ACCESS_TOKEN_MINUTES * 60), refreshToken };
 }
 
 function userOf(token: string | undefined): MockUser | undefined {
@@ -82,149 +99,154 @@ function userOf(token: string | undefined): MockUser | undefined {
 const findByPhone = (phoneNumber: unknown) =>
   db.users.find((user) => user.phoneNumber === phoneNumber);
 
-/** The backend's error body (`ProblemDetails`). */
+/** The backend's error body (problem response): `title` is the error code, `detail` the message. */
 const problem = (status: number, detail: string, code: string) =>
   HttpResponse.json(
-    { title: detail, status, detail, errors: [{ code, message: detail }] },
+    { title: code, status, detail },
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
-const missingBackOffice = (request: Request) =>
-  request.headers.get("back-office") === "true"
-    ? undefined
-    : problem(400, "The back-office header is missing", "BackOffice.Missing");
+/**
+ * `GET /users/me` (the new API) and `GET /User/Get` (kept for the pages not migrated yet): the
+ * bearer's own user, or `userId` = another user of the back-office list (the identity review).
+ */
+const meHandler = ({ request }: { request: Request }) => {
+  const user = userOf(request.headers.get("authorization")?.replace("Bearer ", ""));
+  if (!user) return new HttpResponse(null, { status: 401 });
+  const query = new URL(request.url).searchParams;
+  const includeIdentity = query.get("includeIdentity") === "true";
+
+  // `userId`: another user of the back-office list (the identity review).
+  const userId = query.get("userId");
+  if (userId) {
+    const listed = mockListedUsers.find((candidate) => candidate.id === userId);
+    if (!listed) return problem(404, "کاربر پیدا نشد.", "User.NotFound");
+    const [firstName = "", ...rest] = listed.fullName.split(" ");
+    return HttpResponse.json({
+      info: {
+        id: listed.id,
+        fullName: listed.fullName,
+        firstName,
+        lastName: rest.join(" "),
+        phoneNumber: listed.phoneNumber,
+        isPhoneNumberVerified: listed.isPhoneNumberVerified,
+        email: listed.email,
+        username: listed.username,
+        isActive: listed.isActive,
+        avatarUrl: listed.avatarUrl,
+        roles: listed.roles,
+      },
+      identity: includeIdentity && listed.identity ? identityResponse(listed.identity) : null,
+    });
+  }
+
+  return HttpResponse.json({
+    info: {
+      id: user.id,
+      fullName: `${user.firstName} ${user.lastName}`,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phoneNumber: user.phoneNumber,
+      isPhoneNumberVerified: user.isPhoneNumberVerified,
+      email: user.email,
+      username: user.username,
+      isActive: true,
+      avatarUrl: user.avatarUrl,
+      roles: user.roles,
+    },
+    // The identity only comes with `includeIdentity=true`.
+    identity: includeIdentity && user.identity ? identityResponse(user.identity) : null,
+  });
+};
 
 export const handlers = [
   http.post(url(AUTH_ENDPOINTS.login), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
-
     const body = (await request.json()) as { phoneNumber?: string; password?: string | null };
     const user = findByPhone(body.phoneNumber);
-    if (!user) return problem(404, "User not found", "User.NotFound");
+    if (!user) return problem(404, "User not found", "Users.NotFound");
 
-    // `password: null` → the backend sends an SMS code (the mock "sends" MOCK_OTP_CODE).
-    if (body.password === null) return HttpResponse.json({ token: "" });
+    // No password → the backend sends an SMS code (the mock "sends" MOCK_OTP_CODE).
+    if (body.password === undefined || body.password === null) {
+      return HttpResponse.json({ requiresOtp: true, tokens: null });
+    }
 
     if (user.password === null || user.password !== body.password) {
       return problem(400, "Invalid phone number or password", "Auth.InvalidCredentials");
     }
-    return HttpResponse.json({ token: issueToken(user) });
+    return HttpResponse.json({ requiresOtp: false, tokens: issueTokens(user) });
   }),
 
   http.post(url(AUTH_ENDPOINTS.register), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
-
     const body = (await request.json()) as {
       firstName?: string;
       lastName?: string;
       phone?: string;
       roleId?: number;
+      password?: string;
     };
-    if (!body.firstName || !body.lastName || !body.phone || body.roleId === undefined) {
-      return problem(400, "Invalid registration", "Register.Invalid");
+    if (!body.firstName || !body.lastName || !body.phone || !body.password) {
+      return problem(400, "Invalid registration", "Auth.InvalidRegistration");
     }
-    if (findByPhone(body.phone)) return problem(409, "Phone number is taken", "User.Conflict");
+    if (body.roleId === undefined || !(body.roleId in ROLE_BY_ID)) {
+      return problem(400, "Unknown role", "Auth.InvalidRegistration");
+    }
+    if (findByPhone(body.phone)) return problem(409, "Phone number is taken", "Users.Conflict");
 
-    db.users.push({
+    const user: MockUser = {
       id: crypto.randomUUID(),
       firstName: body.firstName,
       lastName: body.lastName,
       phoneNumber: body.phone,
-      password: null,
-      isPhoneNumberVerified: false,
-      roles: ["User"],
+      password: body.password,
+      isPhoneNumberVerified: true,
+      roles: [ROLE_BY_ID[body.roleId] as string],
       email: null,
       username: null,
       avatarUrl: null,
       identity: null,
-    });
-    return HttpResponse.json({});
+    };
+    db.users.push(user);
+    return HttpResponse.json(issueTokens(user));
   }),
 
   http.post(url(AUTH_ENDPOINTS.verifyOtp), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
-
     const body = (await request.json()) as { phoneNumber?: string; code?: string };
     const user = findByPhone(body.phoneNumber);
-    if (!user) return problem(404, "User not found", "User.NotFound");
+    if (!user) return problem(404, "User not found", "Users.NotFound");
     if (body.code !== MOCK_OTP_CODE) return problem(400, "The code is wrong", "Otp.Invalid");
 
     user.isPhoneNumberVerified = true;
-    return HttpResponse.json({ token: issueToken(user) });
+    return HttpResponse.json(issueTokens(user));
   }),
 
-  http.put(url(AUTH_ENDPOINTS.resendOtp), async ({ request }) => {
+  // Rotating refresh: the sent refresh token is spent; a reused one is rejected.
+  http.post(url(AUTH_ENDPOINTS.refresh), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
+    const body = (await request.json()) as { refreshToken?: string };
+    const userId = body.refreshToken ? db.refreshTokens.get(body.refreshToken) : undefined;
+    const user = db.users.find((candidate) => candidate.id === userId);
+    if (!body.refreshToken || !user) {
+      return problem(401, "The refresh token is invalid", "Auth.InvalidRefreshToken");
+    }
+    db.refreshTokens.delete(body.refreshToken);
+    return HttpResponse.json(issueTokens(user));
+  }),
 
-    const body = (await request.json()) as { phoneNumber?: string };
-    if (!findByPhone(body.phoneNumber)) return problem(404, "User not found", "User.NotFound");
+  http.post(url(AUTH_ENDPOINTS.logout), async ({ request }) => {
+    const body = (await request.json()) as { refreshToken?: string };
+    if (body.refreshToken) db.refreshTokens.delete(body.refreshToken);
     return new HttpResponse(null, { status: 204 });
   }),
 
-  http.get(url(AUTH_ENDPOINTS.me), ({ request }) => {
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
+  http.get(url(PROFILE_ENDPOINT), meHandler),
 
-    const user = userOf(request.headers.get("authorization")?.replace("Bearer ", ""));
-    if (!user) return new HttpResponse(null, { status: 401 });
-    const query = new URL(request.url).searchParams;
-    const includeIdentity = query.get("includeIdentity") === "true";
-
-    // `userId`: another user of the back-office list (the identity review).
-    const userId = query.get("userId");
-    if (userId) {
-      const listed = mockListedUsers.find((candidate) => candidate.id === userId);
-      if (!listed) return problem(404, "کاربر پیدا نشد.", "User.NotFound");
-      const [firstName = "", ...rest] = listed.fullName.split(" ");
-      return HttpResponse.json({
-        info: {
-          id: listed.id,
-          fullName: listed.fullName,
-          firstName,
-          lastName: rest.join(" "),
-          phoneNumber: listed.phoneNumber,
-          isPhoneNumberVerified: listed.isPhoneNumberVerified,
-          email: listed.email,
-          username: listed.username,
-          isActive: listed.isActive,
-          avatarUrl: listed.avatarUrl,
-          roles: listed.roles,
-        },
-        identity: includeIdentity && listed.identity ? identityResponse(listed.identity) : null,
-      });
-    }
-
-    return HttpResponse.json({
-      info: {
-        id: user.id,
-        fullName: `${user.firstName} ${user.lastName}`,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        phoneNumber: user.phoneNumber,
-        isPhoneNumberVerified: user.isPhoneNumberVerified,
-        email: user.email,
-        username: user.username,
-        isActive: true,
-        avatarUrl: user.avatarUrl,
-        roles: user.roles,
-      },
-      // The identity only comes with `includeIdentity=true`.
-      identity: includeIdentity && user.identity ? identityResponse(user.identity) : null,
-    });
-  }),
+  http.get(url(AUTH_ENDPOINTS.me), meHandler),
 
   http.get(url(USERS_ENDPOINT), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
 
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     if (!userOf(token)) return new HttpResponse(null, { status: 401 });
@@ -256,8 +278,6 @@ export const handlers = [
 
   http.get(url(INVITE_LINKS_ENDPOINT), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
 
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     if (!userOf(token)) return new HttpResponse(null, { status: 401 });
@@ -280,8 +300,6 @@ export const handlers = [
 
   http.post(url(CREATE_INVITE_LINK_ENDPOINT), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
 
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     if (!userOf(token)) return new HttpResponse(null, { status: 401 });
@@ -334,8 +352,6 @@ export const handlers = [
 
   http.put(url(UPDATE_ENDPOINT), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
 
     const user = userOf(request.headers.get("authorization")?.replace("Bearer ", ""));
     if (!user) return new HttpResponse(null, { status: 401 });
@@ -382,8 +398,6 @@ export const handlers = [
 
   http.put(url(IDENTITY_ENDPOINT), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
 
     const caller = userOf(request.headers.get("authorization")?.replace("Bearer ", ""));
     if (!caller) return new HttpResponse(null, { status: 401 });
@@ -455,8 +469,6 @@ export const handlers = [
 
   http.post(url(UPLOAD_ENDPOINT), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
 
     const user = userOf(request.headers.get("authorization")?.replace("Bearer ", ""));
     if (!user) return new HttpResponse(null, { status: 401 });
@@ -497,8 +509,6 @@ export const handlers = [
 
   http.get(url(BASE_INFO_ENUMS_ENDPOINT), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
-    const rejected = missingBackOffice(request);
-    if (rejected) return rejected;
 
     if (!userOf(request.headers.get("authorization")?.replace("Bearer ", ""))) {
       return new HttpResponse(null, { status: 401 });

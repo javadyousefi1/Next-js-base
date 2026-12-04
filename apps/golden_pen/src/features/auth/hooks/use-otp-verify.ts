@@ -17,7 +17,7 @@ const codeSchema = otpVerifyInputSchema.pick({ code: true });
 type CodeInput = z.infer<typeof codeSchema>;
 
 /**
- * "Enter the SMS code" step, shared by OTP login and registration: the code form, the verify
+ * "Enter the SMS code" step, OTP login: the code form, the verify
  * mutation (signs in), and "resend" with a cooldown (`OTP_RESEND_SECONDS`).
  */
 export function useOtpVerify(phoneNumber: string) {
