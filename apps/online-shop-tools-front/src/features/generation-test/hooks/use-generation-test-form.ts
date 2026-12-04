@@ -50,7 +50,8 @@ export function useGenerationTestForm() {
     modelId: null,
     poseId: null,
     backgroundId: null,
-    strategy: "full-generation",
+    // The new strategy is the one being tested; the old one stays one click away.
+    strategy: "base-edit",
   });
   const [touched, setTouched] = useState(false);
   const create = useCreateGenerationTestMutation();
