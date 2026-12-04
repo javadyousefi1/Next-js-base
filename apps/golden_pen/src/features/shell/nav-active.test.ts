@@ -47,3 +47,17 @@ describe("markActive", () => {
     ]);
   });
 });
+
+const clientItems = (pathname: string) => {
+  const item = markActive(NAV_GROUPS, pathname)[0]?.items.find(
+    (candidate) => "children" in candidate && candidate.labelKey === "clientsGroup",
+  );
+  return item && "children" in item ? item.children.map((child) => child.isActive) : [];
+};
+
+describe("markActive with nested paths", () => {
+  test("/clients/invites activates only the invites child, /clients only the list", () => {
+    expect(clientItems("/clients")).toEqual([true, false]);
+    expect(clientItems("/clients/invites")).toEqual([false, true]);
+  });
+});

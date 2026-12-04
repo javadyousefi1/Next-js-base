@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signIn } from "./fixtures";
+import { LAWYER_USER, signIn } from "./fixtures";
 
 /** Cumulative layout shift allowed on a page: nothing may visibly jump. */
 const MAX_CLS = 0.05;
@@ -32,14 +32,18 @@ const PAGES = [
   { name: "identity-requests", path: "/identity-requests", ready: "pagination" },
   { name: "profile", path: "/profile", ready: "avatar" },
   { name: "profile identity tab", path: "/profile?tab=identity", ready: "avatar" },
+  { name: "lawyer dashboard", path: "/dashboard", ready: "greeting", lawyer: true },
+  { name: "clients", path: "/clients", ready: "pagination", lawyer: true },
+  { name: "client invites", path: "/clients/invites", ready: "pagination", lawyer: true },
 ] as const;
 
 // The API is mocked (MSW), so the numbers are deterministic enough for a threshold.
 test.describe("layout shift", () => {
-  for (const { name, path, ready } of PAGES) {
+  for (const { name, path, ready, ...rest } of PAGES) {
+    const lawyer = "lawyer" in rest;
     test(`${name} does not jump while it loads`, async ({ page }) => {
       await observeLayoutShift(page);
-      await signIn(page, "/dashboard");
+      await signIn(page, "/dashboard", lawyer ? LAWYER_USER : undefined);
       await expect(page).toHaveURL(/\/dashboard$/);
 
       await page.goto(path);
@@ -50,7 +54,12 @@ test.describe("layout shift", () => {
       }[ready];
       await expect(marker).toBeVisible();
       // The sidebar footer (role switcher + user menu) is part of every page: it must not shift either.
-      await expect(page.getByRole("combobox", { name: "نمایش به‌عنوان" })).toBeVisible();
+      // (A lawyer has no role switcher: the user menu stands in.)
+      await expect(
+        lawyer
+          ? page.getByRole("button", { name: "حساب کاربری" })
+          : page.getByRole("combobox", { name: "نمایش به‌عنوان" }),
+      ).toBeVisible();
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(1000);
 

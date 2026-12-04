@@ -24,8 +24,9 @@ Cross-feature refresh is explicit: a mutation that changes users or invite links
 ## Back-office API
 
 - No special header: the super-admin calls go under `/backoffice`, the lawyer calls have no prefix (new API,
-  spec `frontend-api.md`). Only auth is migrated (`/auth/*`, `GET /users/me`); `/users`, `/invite-links`,
-  `/identity-requests` and `/profile` still use the old `/User/*` paths (and their mocks) until their phase.
+  spec `frontend-api.md`). Migrated: auth (`/auth/*`, `GET /users/me`) and the lawyer's clients and invite links
+  (`/users*`, `/user-invite-links*`, below); the super-admin `/users`, `/invite-links`, `/identity-requests` and
+  `/profile` still use the old `/User/*` paths (and their mocks) until their phase.
 - `features/auth/auth.backend.ts` is the ONLY file that knows the backend's auth contract
   (`/auth/login|verify-otp|register|refresh-token|logout`, `/users/me`). Endpoint paths live in the feature that owns them (`AUTH_ENDPOINTS`, `USERS_ENDPOINT`, …).
 - `REGISTER_ROLE_ID = 2` (lawyer): this panel registers lawyers. Roles: `super-admin`, `lawyer`, `intern`, `client`.
@@ -72,7 +73,33 @@ Create: the page-header button opens a `modal.open` form (first/last name, phone
 Status is derived in the mapper: used, else expired (`!isValid`), else active.
 
 Sidebar: one collapsible item "مدیریت کاربران" (`NavParent` in `config/navigation.ts`) holds
-کاربران and لینک دعوت; `features/shell/nav-active.ts` marks it active/open when a child is current.
+کاربران and لینک دعوت; `features/shell/nav-active.ts` marks it active/open when a child is current (the longest
+matching child wins: `/clients/invites` is not also `/clients`). Items and groups have an optional `roles`
+(`filterNavByRoles`, effective roles from `useSessionRoles`): «مدیریت کاربران» is `super-admin` only, «موکلین» `lawyer`
+only; an item without `roles` is for everyone, and while the session loads only those show.
+
+## Clients (lawyer)
+
+`/clients` (sidebar group «موکلین» → «موکلین», role `lawyer`): `features/clients`, `clients.api.ts` is the only
+file that knows the API. List `GET /users` (`search` toolbar, `type` 1/2, `fromDate` from the `period` preset 7/30/90 days,
+`isClientDeleted` from `view=removed`, 1-based `pageIndex`; no sorting); four summary cards from `GET /users/summary`
+(they follow search/period/view, not the type; the two type cards toggle the `type` filter). Row name or menu → details
+sheet: `GET /users/me?userId=&includeIdentity=true` (own key) + edit `PUT /users` `{type: 3, userId, profile}`.
+«موکل جدید»: `POST /users` (id as a JSON string); `Users.InvitationRequired` (409) shows «این شماره حساب دارد» and a
+button that swaps the modal for the invite dialog prefilled with the name and phone (`invite-defaults.ts`). Remove
+(confirm) / restore: `PUT /users/{id}/manage` `{rqType: 1 | 2}`. National id 10 digits (individual), 11 (legal entity).
+Writes invalidate `clientsKeys.all` (list, summary, detail); the dashboard counts are the old API, so no `dashboardKeys`.
+
+## Client invites (lawyer)
+
+`/clients/invites` (second child of «موکلین»): `features/client-invites`, `client-invites.api.ts` is the only file that
+knows `/user-invite-links*` (never sends `lawyerId`). List with status tabs (`?status=active|used|closed`, API status
+1/2/5, counts from `GET /user-invite-links/summary`) and a Filters drawer item `deleted=included` (`includeDeleted`);
+no search, no sorting. The row status is derived by `inviteStatusOf` (deleted, used, revoked, expired, active);
+`inviteActionsFor(status)` (pure, tested) lists the `PUT /user-invite-links/{id}/manage` actions the API allows
+(`rqType` cancel 1, undo 2, renew 3, delete 4, restore 5; delete asks first). The create modal (all fields optional,
+a phone needs a first name, `expiresInDays` 1–90, `note` ≤ 2000) ends in a «لینک آماده است» step with a copy button.
+Errors show the server's `detail` (400/409).
 
 ## Identity requests
 
@@ -119,8 +146,9 @@ the final product vision from the supplied reference, not newly implemented pane
 ## Dashboard
 
 `/dashboard`: `features/dashboard`: hero (greeting, Jalali date, Nowruz chip, SVG analog wall clock `wall-clock.tsx`, rendered after mount), today card, Jalali month calendar
-(fixed solar holidays only), admin pulse (counts from the users / invite-links lists with `PageSize=1`, read
-`totalCount`), and quick actions. Pure helpers: `dashboard-dates.ts`, `clock-angles.ts` (hand angles never spin back).
+(fixed solar holidays only), the pulse (a super-admin: counts from the users / invite-links lists with `PageSize=1`, read
+`totalCount`; a lawyer: clients and active invite links from the two summaries, same card sizes; `use-dashboard-audience.ts`,
+other roles: none, and the requests wait for the roles) and quick actions (`use-quick-actions.ts`: four tiles per role). Pure helpers: `dashboard-dates.ts`, `clock-angles.ts` (hand angles never spin back).
 
 ## Tests
 

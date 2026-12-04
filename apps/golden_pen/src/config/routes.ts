@@ -13,6 +13,8 @@ export const ROUTES = {
   users: "/users",
   inviteLinks: "/invite-links",
   identityRequests: "/identity-requests",
+  clients: "/clients",
+  clientInvites: "/clients/invites",
   settings: "/settings",
   profile: "/profile",
 } as const;

@@ -22,9 +22,13 @@ export function markActive(groups: readonly NavGroup[], pathname: string): Activ
     ...group,
     items: group.items.map((item): ActiveNavItem => {
       if (!("children" in item)) return { ...item, isActive: isActive(pathname, item.href) };
+      // `/clients/invites` also starts with `/clients`: only the longest matching child is active.
+      const current = item.children
+        .filter((child) => isActive(pathname, child.href))
+        .reduce((best, child) => (child.href.length > best.length ? child.href : best), "");
       const children = item.children.map((child) => ({
         ...child,
-        isActive: isActive(pathname, child.href),
+        isActive: child.href === current,
       }));
       return { ...item, children, isActive: children.some((child) => child.isActive) };
     }),

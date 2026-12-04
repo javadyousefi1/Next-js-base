@@ -5,14 +5,16 @@ import { StatCard } from "./stat-card";
 
 /** The useful part: live counts of users, pending identity requests and unused invite links. */
 export function AdminPulse() {
-  const cards = useAdminPulse();
+  const pulse = useAdminPulse();
+
+  if (!pulse.visible) return null;
 
   return (
     <>
-      {cards.map((card) => (
+      {pulse.cards.map((card) => (
         <StatCard
           key={card.id}
-          kind={card.id}
+          kind={card.kind}
           label={card.label}
           value={card.value}
           isError={card.isError}

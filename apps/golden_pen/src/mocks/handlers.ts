@@ -1,7 +1,6 @@
 import { http, HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 
-import { env } from "@/env";
 import { AUTH_ENDPOINTS } from "@/features/auth/auth.backend";
 import { BASE_INFO_ENUMS_ENDPOINT } from "@/features/base-info/base-info.api";
 import { IDENTITY_ENDPOINT } from "@/features/identity-requests/identity-requests.api";
@@ -13,6 +12,8 @@ import { PROFILE_ENDPOINT, UPDATE_ENDPOINT } from "@/features/profile/profile.ap
 import { UPLOAD_ENDPOINT } from "@/features/profile/profile.backend";
 import { PAGE_INDEX_BASE, USERS_ENDPOINT } from "@/features/users/users.api";
 
+import { clientMeResponse, findClient } from "./clients-data";
+import { clientsHandlers } from "./clients-handlers";
 import { db, MOCK_OTP_CODE, type MockUser } from "./db";
 import {
   DEFAULT_EXPIRES_IN_DAYS,
@@ -20,6 +21,7 @@ import {
   mockInviteLinks,
   type MockInviteLink,
 } from "./invite-links-data";
+import { problem, RESPONSE_DELAY_MS, url, userOf } from "./mock-helpers";
 import { emptyIdentity, identityResponse, MOCK_CITIES, MOCK_PROVINCES } from "./profile-data";
 import { mockListedUsers } from "./users-data";
 
@@ -28,7 +30,6 @@ import { mockListedUsers } from "./users-data";
  * of the pages not migrated yet. They answer the server-side requests our BFF makes to
  * `API_BASE_URL`.
  */
-const url = (path: string) => `${env.API_BASE_URL.replace(/\/$/, "")}${path}`;
 
 /** `PUT /User/Update` section types and the keys each section must carry. */
 const UPDATE_TYPE_INFO = 1;
@@ -60,7 +61,6 @@ const IDENTITY_REVIEW_STATUS: Record<number, number> = { 2: 3, 3: 4, 4: 5 };
 
 const ACCESS_TOKEN_MINUTES = 60;
 const REFRESH_TOKEN_DAYS = 30;
-const RESPONSE_DELAY_MS = 150;
 
 /** `roleId` of `POST /auth/register` → the role string on the token. There is no id 4. */
 const ROLE_BY_ID: Record<number, string> = {
@@ -86,25 +86,8 @@ function issueTokens(user: MockUser) {
   return { accessToken: jwtFor(user, ACCESS_TOKEN_MINUTES * 60), refreshToken };
 }
 
-function userOf(token: string | undefined): MockUser | undefined {
-  try {
-    const payload = JSON.parse(Buffer.from(token?.split(".")[1] ?? "", "base64url").toString());
-    if (typeof payload.exp !== "number" || payload.exp * 1000 < Date.now()) return undefined;
-    return db.users.find((user) => user.id === payload.sub);
-  } catch {
-    return undefined;
-  }
-}
-
 const findByPhone = (phoneNumber: unknown) =>
   db.users.find((user) => user.phoneNumber === phoneNumber);
-
-/** The backend's error body (problem response): `title` is the error code, `detail` the message. */
-const problem = (status: number, detail: string, code: string) =>
-  HttpResponse.json(
-    { title: code, status, detail },
-    { status, headers: { "Content-Type": "application/problem+json" } },
-  );
 
 /**
  * `GET /users/me` (the new API) and `GET /User/Get` (kept for the pages not migrated yet): the
@@ -116,9 +99,15 @@ const meHandler = ({ request }: { request: Request }) => {
   const query = new URL(request.url).searchParams;
   const includeIdentity = query.get("includeIdentity") === "true";
 
-  // `userId`: another user of the back-office list (the identity review).
+  // `userId`: one of the lawyer's own clients, or another user of the back-office list (the identity review).
   const userId = query.get("userId");
   if (userId) {
+    const client = findClient(userId);
+    if (client) {
+      return client.lawyerId === user.id
+        ? HttpResponse.json(clientMeResponse(client, includeIdentity))
+        : problem(403, "این موکل متعلق به شما نیست.", "Users.Forbidden");
+    }
     const listed = mockListedUsers.find((candidate) => candidate.id === userId);
     if (!listed) return problem(404, "کاربر پیدا نشد.", "User.NotFound");
     const [firstName = "", ...rest] = listed.fullName.split(" ");
@@ -160,6 +149,8 @@ const meHandler = ({ request }: { request: Request }) => {
 };
 
 export const handlers = [
+  ...clientsHandlers,
+
   http.post(url(AUTH_ENDPOINTS.login), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
     const body = (await request.json()) as { phoneNumber?: string; password?: string | null };

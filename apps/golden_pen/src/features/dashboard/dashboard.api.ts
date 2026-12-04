@@ -43,11 +43,15 @@ const COUNT_REQUESTS: Record<
 };
 
 /** One count of the admin pulse (a number); refreshed when users or invite links change. */
-export const useDashboardCountQuery = (params: DashboardCountParams) =>
+export const useDashboardCountQuery = (
+  params: DashboardCountParams,
+  { enabled = true }: { enabled?: boolean } = {},
+) =>
   useApiQuery({
     key: dashboardKeys.count(params),
     url: COUNT_REQUESTS[params.count].url,
     params: COUNT_REQUESTS[params.count].params,
     schema: dashboardCountResponse,
     staleTime: 30_000,
+    enabled,
   });

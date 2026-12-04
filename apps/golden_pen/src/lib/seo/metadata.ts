@@ -43,6 +43,8 @@ type PageNamespace =
   | "Users"
   | "InviteLinks"
   | "IdentityRequests"
+  | "Clients"
+  | "ClientInvites"
   | "Settings"
   | "Profile"
   | "Auth"

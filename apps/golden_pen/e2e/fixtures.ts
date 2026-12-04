@@ -9,14 +9,23 @@ export const LAWYER_USER = { phoneNumber: "09121111111", password: "lawyer123" }
 /** The SMS code the mock API accepts for every phone number. */
 export const OTP_CODE = "123456";
 
-/** Signs in through the real password form (BFF → mocked upstream → httpOnly cookie). */
-export async function signIn(page: Page, path = "/dashboard") {
+/** Signs in through the real password form (BFF → mocked upstream → httpOnly cookie); the demo admin unless `user` is given. */
+export async function signIn(
+  page: Page,
+  path = "/dashboard",
+  user: { phoneNumber: string; password: string } = DEMO_USER,
+) {
   await page.goto(path);
   await expect(page).toHaveURL(/\/login/);
   await waitForHydration(page);
-  await page.getByRole("textbox", { name: "شماره موبایل" }).fill(DEMO_USER.phoneNumber);
-  await page.getByRole("textbox", { name: "رمز عبور" }).fill(DEMO_USER.password);
+  await page.getByRole("textbox", { name: "شماره موبایل" }).fill(user.phoneNumber);
+  await page.getByRole("textbox", { name: "رمز عبور" }).fill(user.password);
   await page.getByRole("button", { name: "ورود" }).click();
+}
+
+/** A random mobile number no seeded account or client uses (`0936…`). */
+export function randomPhone() {
+  return `0936${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
 }
 
 /**

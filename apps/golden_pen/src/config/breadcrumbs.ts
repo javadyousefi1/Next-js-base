@@ -19,6 +19,8 @@ export const BREADCRUMBS: Readonly<Record<string, BreadcrumbLabelKey>> = {
   [ROUTES.users]: "users",
   [ROUTES.inviteLinks]: "inviteLinks",
   [ROUTES.identityRequests]: "identityRequests",
+  [ROUTES.clients]: "clients",
+  [ROUTES.clientInvites]: "clientInvites",
   [ROUTES.settings]: "settings",
   [ROUTES.profile]: "profile",
 };
