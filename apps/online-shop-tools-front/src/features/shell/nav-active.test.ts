@@ -31,11 +31,12 @@ describe("markActive", () => {
     expect(parent("/users")?.isActive).toBe(false);
   });
 
-  test("only the matching child is active (models, poses, backgrounds, in that order)", () => {
+  test("only the matching child is active (models, poses, backgrounds, model poses, in that order)", () => {
     const children = parent("/poses");
     expect(children && "children" in children && children.children.map((c) => c.isActive)).toEqual([
       false,
       true,
+      false,
       false,
     ]);
   });
@@ -46,6 +47,7 @@ describe("markActive", () => {
       false,
       false,
       true,
+      false,
     ]);
   });
 });
