@@ -98,7 +98,7 @@ knows `/user-invite-links*` (never sends `lawyerId`). List with status tabs (`?s
 no search, no sorting. The row status is derived by `inviteStatusOf` (deleted, used, revoked, expired, active);
 `inviteActionsFor(status)` (pure, tested) lists the `PUT /user-invite-links/{id}/manage` actions the API allows
 (`rqType` cancel 1, undo 2, renew 3, delete 4, restore 5; delete asks first). The create modal (all fields optional,
-a phone needs a first name, `expiresInDays` 1–90, `note` ≤ 2000) ends in a «لینک آماده است» step with a copy button.
+a phone needs a first name and a name needs a phone, `expiresInDays` 1–90, `note` ≤ 2000) ends in a «لینک آماده است» step with a copy button.
 Errors show the server's `detail` (400/409).
 
 ## Identity requests
@@ -122,7 +122,8 @@ header (`view-as-badge.tsx`). The choice is the session cookie `gp_view_as` (non
 shared by all tabs; logout clears it; ignored and removed for non-super-admins or unknown values). It changes only
 the UI: the backend still sees the real super-admin token. Every role-based UI decision uses
 `useSessionRoles().roles` (effective roles; pure rules in `view-as.ts`), never `user.roles`; the switcher itself
-uses `isRealSuperAdmin`. E2E: `e2e/role-switch.spec.ts`.
+uses `isRealSuperAdmin`. "View as lawyer" shows no lawyer pages or counts (the lawyer APIs reject a
+token with `super-admin`). E2E: `e2e/role-switch.spec.ts`.
 
 ## Profile
 

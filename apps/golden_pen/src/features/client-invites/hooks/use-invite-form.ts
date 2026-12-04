@@ -26,6 +26,7 @@ export type InviteDefaults = Partial<
 const VALIDATION_KEYS = [
   "firstNameRequired",
   "phoneInvalid",
+  "phoneRequired",
   "expiresInvalid",
   "noteTooLong",
 ] as const;

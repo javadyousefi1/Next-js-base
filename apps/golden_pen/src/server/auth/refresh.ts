@@ -14,10 +14,10 @@ const SHARE_MS = 10_000;
 /** Refresh tokens rotate: parallel requests with the same one must share ONE upstream call. */
 const dedupedRefresh = createDedupe<SessionTokens>(SHARE_MS);
 
-/** Upstream said the refresh token is no good (not a network/5xx failure): the session is over. */
+/** Upstream said the refresh token is no good (not a network/5xx failure or 429 throttling): the session is over. */
 function isRejected(error: unknown): boolean {
   const status = toApiError(error).status;
-  return status !== null && status >= 400 && status < 500;
+  return status !== null && status >= 400 && status < 500 && status !== 429;
 }
 
 /**

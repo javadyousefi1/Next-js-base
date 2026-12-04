@@ -95,6 +95,10 @@ export const inviteFormSchema = z
     if (form.phoneNumber !== "" && form.firstName === "") {
       context.addIssue({ code: "custom", path: ["firstName"], message: "firstNameRequired" });
     }
+    // A named link must carry the phone; a generic link has no name at all.
+    if (form.phoneNumber === "" && (form.firstName !== "" || form.lastName !== "")) {
+      context.addIssue({ code: "custom", path: ["phoneNumber"], message: "phoneRequired" });
+    }
   });
 export type InviteFormInput = z.input<typeof inviteFormSchema>;
 export type InviteFormValues = z.output<typeof inviteFormSchema>;

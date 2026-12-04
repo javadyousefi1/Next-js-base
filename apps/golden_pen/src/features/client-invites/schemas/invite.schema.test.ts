@@ -25,6 +25,11 @@ describe("inviteFormSchema", () => {
     expect(issues({ phoneNumber: "09123456789", firstName: "علی" })).toEqual([]);
   });
 
+  test("a name needs a phone (a generic link has no name)", () => {
+    expect(issues({ firstName: "علی" })).toEqual(["phoneRequired"]);
+    expect(issues({ lastName: "رضایی" })).toEqual(["phoneRequired"]);
+  });
+
   test("the phone is validated and Persian digits are accepted", () => {
     expect(issues({ phoneNumber: "123", firstName: "علی" })).toEqual(["phoneInvalid"]);
     expect(

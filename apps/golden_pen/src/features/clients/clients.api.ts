@@ -110,7 +110,9 @@ function toClient(client: z.output<typeof backendClientSchema>) {
     phoneNumber: client.phoneNumber,
     email: client.email ?? null,
     type: client.type,
-    nationalId: (client.type === 2 ? client.companyNationalId : client.nationalId) ?? null,
+    nationalId:
+      (client.type === 2 ? (client.companyNationalId ?? client.nationalId) : client.nationalId) ??
+      null,
     address: client.address ?? null,
     referralSource: client.referralSource ?? null,
     intakeSubject: client.intakeSubject ?? null,

@@ -9,6 +9,8 @@ import { filterNavByRoles } from "../nav-roles";
 
 /** Sidebar groups for the effective roles, with the active state of each item for the current (locale-less) pathname. */
 export function useNavItems() {
-  const { roles } = useSessionRoles();
-  return markActive(filterNavByRoles(NAV_GROUPS, roles), usePathname());
+  const { roles, isRealSuperAdmin } = useSessionRoles();
+  // The lawyer APIs reject a token that has super-admin, so "view as lawyer" shows no lawyer pages.
+  const navRoles = isRealSuperAdmin ? roles.filter((role) => role !== "lawyer") : roles;
+  return markActive(filterNavByRoles(NAV_GROUPS, navRoles), usePathname());
 }

@@ -11,9 +11,10 @@ import { SUPER_ADMIN_ROLE } from "@/features/users/schemas/user.schema";
  * lawyer's token is rejected by the back-office APIs and vice versa).
  */
 export function useDashboardAudience() {
-  const { roles } = useSessionRoles();
+  const { roles, isRealSuperAdmin } = useSessionRoles();
   const isAdmin = roles.includes(SUPER_ADMIN_ROLE);
-  const isLawyer = !isAdmin && roles.includes("lawyer");
+  // The lawyer APIs reject a token that has super-admin, so "view as lawyer" gets no lawyer part.
+  const isLawyer = !isAdmin && !isRealSuperAdmin && roles.includes("lawyer");
   const isKnown = roles.length > 0;
 
   return {
