@@ -55,7 +55,7 @@ logout:   POST /api/auth/logout       → best-effort POST /auth/logout {refresh
 
 ## Mocks (`API_MOCKING=enabled`: e2e tests and demos; `.env.example` uses the real API)
 
-MSW in `src/mocks` imitates the API. Super-admin `09120000000` / `admin123`, lawyer `09121111111` / `lawyer123`;
+MSW in `src/mocks` imitates the API (error `detail`s in Persian, like the backend: forms show them). Super-admin `09120000000` / `admin123`, lawyer `09121111111` / `lawyer123`;
 the SMS code of every phone is `123456`; refresh tokens rotate (a reused one is rejected); a registered user is a lawyer.
 
 ## Users table

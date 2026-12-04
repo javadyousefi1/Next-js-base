@@ -154,7 +154,8 @@ export const handlers = [
   http.post(url(AUTH_ENDPOINTS.requestOtp), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
     const body = (await request.json()) as { phoneNumber?: string };
-    if (!findByPhone(body.phoneNumber)) return problem(404, "User not found", "Users.NotFound");
+    if (!findByPhone(body.phoneNumber))
+      return problem(404, "حسابی با این شماره موبایل وجود ندارد.", "Users.NotFound");
     // The mock "sends" MOCK_OTP_CODE.
     return new HttpResponse(null, { status: 204 });
   }),
@@ -162,7 +163,8 @@ export const handlers = [
   http.put(url(AUTH_ENDPOINTS.resendOtp), async ({ request }) => {
     await delay(RESPONSE_DELAY_MS);
     const body = (await request.json()) as { phoneNumber?: string };
-    if (!findByPhone(body.phoneNumber)) return problem(404, "User not found", "Users.NotFound");
+    if (!findByPhone(body.phoneNumber))
+      return problem(404, "حسابی با این شماره موبایل وجود ندارد.", "Users.NotFound");
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -170,7 +172,7 @@ export const handlers = [
     await delay(RESPONSE_DELAY_MS);
     const body = (await request.json()) as { phoneNumber?: string; password?: string | null };
     const user = findByPhone(body.phoneNumber);
-    if (!user) return problem(404, "User not found", "Users.NotFound");
+    if (!user) return problem(404, "حسابی با این شماره موبایل وجود ندارد.", "Users.NotFound");
 
     // No password → the backend sends an SMS code (the mock "sends" MOCK_OTP_CODE).
     if (body.password === undefined || body.password === null) {
@@ -178,7 +180,7 @@ export const handlers = [
     }
 
     if (user.password === null || user.password !== body.password) {
-      return problem(400, "Invalid phone number or password", "Auth.InvalidCredentials");
+      return problem(400, "شماره موبایل یا رمز عبور اشتباه است.", "Auth.InvalidCredentials");
     }
     return HttpResponse.json({ requiresOtp: false, tokens: issueTokens(user) });
   }),
@@ -193,12 +195,13 @@ export const handlers = [
       password?: string;
     };
     if (!body.firstName || !body.lastName || !body.phone || !body.password) {
-      return problem(400, "Invalid registration", "Auth.InvalidRegistration");
+      return problem(400, "اطلاعات ثبت‌نام کامل نیست.", "Auth.InvalidRegistration");
     }
     if (body.roleId === undefined || !(body.roleId in ROLE_BY_ID)) {
-      return problem(400, "Unknown role", "Auth.InvalidRegistration");
+      return problem(400, "نقش انتخاب‌شده معتبر نیست.", "Auth.InvalidRegistration");
     }
-    if (findByPhone(body.phone)) return problem(409, "Phone number is taken", "Users.Conflict");
+    if (findByPhone(body.phone))
+      return problem(409, "این شماره موبایل قبلاً ثبت‌نام کرده است.", "Users.Conflict");
 
     const user: MockUser = {
       id: crypto.randomUUID(),
@@ -221,8 +224,9 @@ export const handlers = [
     await delay(RESPONSE_DELAY_MS);
     const body = (await request.json()) as { phoneNumber?: string; code?: string };
     const user = findByPhone(body.phoneNumber);
-    if (!user) return problem(404, "User not found", "Users.NotFound");
-    if (body.code !== MOCK_OTP_CODE) return problem(400, "The code is wrong", "Otp.Invalid");
+    if (!user) return problem(404, "حسابی با این شماره موبایل وجود ندارد.", "Users.NotFound");
+    if (body.code !== MOCK_OTP_CODE)
+      return problem(400, "کد واردشده اشتباه است یا منقضی شده است.", "Otp.Invalid");
 
     user.isPhoneNumberVerified = true;
     return HttpResponse.json(issueTokens(user));
@@ -235,7 +239,7 @@ export const handlers = [
     const userId = body.refreshToken ? db.refreshTokens.get(body.refreshToken) : undefined;
     const user = db.users.find((candidate) => candidate.id === userId);
     if (!body.refreshToken || !user) {
-      return problem(401, "The refresh token is invalid", "Auth.InvalidRefreshToken");
+      return problem(401, "نشست شما منقضی شده است.", "Auth.InvalidRefreshToken");
     }
     db.refreshTokens.delete(body.refreshToken);
     return HttpResponse.json(issueTokens(user));
