@@ -6,6 +6,7 @@ import { Color } from "./color.entity";
 import { CreditPackage } from "./credit-package.entity";
 import { CreditPayment } from "./credit-payment.entity";
 import { Generation } from "./generation.entity";
+import { ModelPose } from "./model-pose.entity";
 import { Model } from "./model.entity";
 import { OutboxRecord } from "./outbox-record.entity";
 import { Pose } from "./pose.entity";
@@ -31,4 +32,5 @@ export const ENTITIES = [
   Setting,
   AiCall,
   Color,
+  ModelPose,
 ];

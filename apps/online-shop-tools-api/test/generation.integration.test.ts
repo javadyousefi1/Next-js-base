@@ -12,6 +12,7 @@ import { AiCall } from "../src/entities/ai-call.entity";
 import { Background, BackgroundName } from "../src/entities/background.entity";
 import { CatalogItem } from "../src/entities/catalog-item.entity";
 import { Generation } from "../src/entities/generation.entity";
+import { ModelPose } from "../src/entities/model-pose.entity";
 import { Model, ModelGender } from "../src/entities/model.entity";
 import { Pose, PoseName } from "../src/entities/pose.entity";
 import { AiUsageService } from "../src/modules/ai-usage/ai-usage.service";
@@ -19,7 +20,9 @@ import { CatalogAudience } from "../src/modules/catalog/catalog.types";
 import { generationJobs } from "../src/modules/generation/generation-job";
 import { GenerationProcessor } from "../src/modules/generation/generation-processor.service";
 import { GenerationService } from "../src/modules/generation/generation.service";
+import { ModelPoseService } from "../src/modules/model-pose/model-pose.service";
 import {
+  FakeAiCallLog,
   FakeStorage,
   insertUser,
   fileBytes,
@@ -38,6 +41,7 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
   let storage: FakeStorage;
   let service: GenerationService;
   let processor: GenerationProcessor;
+  let aiLog: FakeAiCallLog;
   let sellerId: string;
   let png: Buffer;
 
@@ -50,7 +54,7 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
 
   beforeEach(async () => {
     await db.query(
-      "TRUNCATE outbox_events, generations, catalog_images, catalog_items, models, pose, background, users CASCADE",
+      "TRUNCATE outbox_events, generations, model_poses, catalog_images, catalog_items, models, pose, background, users CASCADE",
     );
     await db.query(`UPDATE settings SET value = '10' WHERE key = 'credits.generationCost'`);
     sellerId = await insertUser(db, "09120000001");
@@ -62,10 +66,12 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
       db.getRepository(Model),
       db.getRepository(Pose),
       db.getRepository(Background),
+      db.getRepository(ModelPose),
       storage as never,
       new AiUsageService(db.getRepository(AiCall)),
     );
-    processor = new GenerationProcessor(db, storage as never, testAi(testConfig()));
+    aiLog = new FakeAiCallLog();
+    processor = new GenerationProcessor(db, storage as never, testAi(testConfig(), aiLog));
   });
 
   /** Stores an image object and returns its key. */
@@ -320,5 +326,121 @@ describe("generations (PostgreSQL)", { skip: skipWithoutTestDatabase }, () => {
       "pose.png",
       "result.webp",
     ]);
+  });
+
+  describe("base-edit strategy", () => {
+    function modelPoses() {
+      return new ModelPoseService(
+        db.getRepository(ModelPose),
+        db.getRepository(Model),
+        db.getRepository(Pose),
+        storage as never,
+        testConfig({ publicBaseUrl: "http://api" }),
+      );
+    }
+
+    it("refuses a base-edit test until the model has a base photo in the pose", async () => {
+      const adminId = await insertUser(db, "09120000077", 0);
+      const dto = { ...(await choices()), strategy: "base-edit" as const };
+      await assert.rejects(service.create(adminId, dto, { test: true }), {
+        status: 409,
+        message: "This model has no base photo in this pose yet",
+      });
+      assert.equal(await db.getRepository(Generation).count(), 0);
+    });
+
+    it("sends the base photo first, the front and worn panels, then the background", async () => {
+      const adminId = await insertUser(db, "09120000077", 0);
+      const dto = { ...(await choices()), modelId: await model(sellerId) };
+      for (const view of ["front", "back", "worn"]) {
+        stored(`catalog/${dto.catalogId}/panels/${view}.webp`);
+      }
+      const base = await modelPoses().upload(
+        { modelId: dto.modelId, poseId: dto.poseId },
+        { buffer: await testPng(40, 60) },
+      );
+
+      const created = await service.create(
+        adminId,
+        { ...dto, strategy: "base-edit" },
+        { test: true },
+      );
+      assert.equal(created.strategy, "base-edit");
+      const row = await db.getRepository(Generation).findOneByOrFail({ id: created.id });
+      const { imageKey } = await db.getRepository(ModelPose).findOneByOrFail({ id: base.id });
+      assert.equal(row.inputs.modelPoseKey, imageKey);
+
+      await processor.process((await jobsFor(created.id))[0].payload);
+      assert.equal((await service.adminDetail(created.id)).status, "completed");
+      const [call] = aiLog.records;
+      assert.equal(call.operation, "generation.base-edit");
+      assert.equal(call.inputImages, 4, "base, front panel, worn panel, background");
+
+      const archive = await fileBytes(await service.adminArchive(created.id));
+      assert.ok(zipNames(archive).includes("model-pose.png"));
+    });
+
+    it("keeps full-generation as every seller's strategy", async () => {
+      const created = await service.create(sellerId, await choices());
+      assert.equal(created.strategy, "full-generation");
+      await processor.process((await jobsFor(created.id))[0].payload);
+      assert.equal(aiLog.records[0].operation, "generation.look");
+      assert.equal(aiLog.records[0].inputImages, 6, "sheet, three model photos, pose, background");
+    });
+
+    it("keeps one base photo per model and pose: a new upload replaces its photo", async () => {
+      const [modelId, poseId] = [await model(), await pose()];
+      const first = await modelPoses().upload(
+        { modelId, poseId },
+        { buffer: await testPng(40, 60) },
+      );
+      const { imageKey: firstKey } = await db
+        .getRepository(ModelPose)
+        .findOneByOrFail({ id: first.id });
+      assert.equal(first.imageUrl, `http://api/admin/model-poses/${first.id}/image`);
+
+      const second = await modelPoses().upload(
+        { modelId, poseId },
+        { buffer: await testPng(40, 80) },
+      );
+      assert.equal(second.id, first.id);
+      const { imageKey } = await db.getRepository(ModelPose).findOneByOrFail({ id: first.id });
+      assert.notEqual(imageKey, firstKey);
+      assert.ok(storage.objects.has(firstKey), "older generations may still use the old photo");
+      assert.equal(await db.getRepository(ModelPose).count(), 1);
+
+      const list = await modelPoses().list({ page: 1, limit: 20, modelId });
+      assert.equal(list.total, 1);
+      assert.equal(list.data[0].poseName, PoseName.FullBody);
+      assert.equal(
+        (await modelPoses().list({ page: 1, limit: 20, poseId: randomUUID() })).total,
+        0,
+      );
+
+      await modelPoses().remove(first.id);
+      assert.equal(await db.getRepository(ModelPose).count(), 0);
+      assert.ok(storage.objects.has(imageKey));
+      await assert.rejects(modelPoses().remove(first.id), { status: 404 });
+    });
+
+    it("refuses a landscape or broken photo and an unknown model or pose", async () => {
+      const [modelId, poseId] = [await model(), await pose()];
+      await assert.rejects(
+        modelPoses().upload({ modelId, poseId }, { buffer: await testPng(60, 40) }),
+        { status: 400, message: /portrait/ },
+      );
+      await assert.rejects(
+        modelPoses().upload({ modelId, poseId }, { buffer: Buffer.from("not an image") }),
+        { status: 400 },
+      );
+      const portrait = { buffer: await testPng(40, 60) };
+      await assert.rejects(modelPoses().upload({ modelId: randomUUID(), poseId }, portrait), {
+        message: "Model not found",
+      });
+      await assert.rejects(modelPoses().upload({ modelId, poseId: randomUUID() }, portrait), {
+        message: "Pose not found",
+      });
+      assert.equal(await db.getRepository(ModelPose).count(), 0);
+    });
   });
 });

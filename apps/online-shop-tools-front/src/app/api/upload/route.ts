@@ -7,12 +7,13 @@ import { upstream } from "@/server/http/upstream";
 
 /**
  * The only multipart upload endpoints of the backend: creating a pose, a background or a model,
- * and the admin's free catalog test. The form's `endpoint` field picks one; anything else is refused.
+ * a model's base photo in a pose (new or replacing), and the admin's free catalog test. The form's `endpoint` field picks one; anything else is refused.
  */
 const ALLOWED_ENDPOINTS = new Set([
   "/api/poses",
   "/api/backgrounds",
   "/api/models",
+  "/admin/model-poses",
   "/admin/catalog-items/test",
 ]);
 

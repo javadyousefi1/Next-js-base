@@ -44,6 +44,7 @@ type PageNamespace =
   | "Models"
   | "Poses"
   | "Backgrounds"
+  | "ModelPoses"
   | "CreditPackages"
   | "CreditSettings"
   | "Wallets"

@@ -19,6 +19,8 @@ import {
 } from "./openai-images.client";
 import { billedTokens, estimateCostUsd, priceFor } from "./openai-pricing";
 import {
+  BASE_EDIT_PROMPT_VERSION,
+  baseEditPrompt,
   CATALOG_PROMPT_VERSION,
   CATALOG_SHEET_SIZE,
   catalogPrompt,
@@ -28,7 +30,7 @@ import {
   LookDescription,
   PromptGarment,
 } from "./prompts";
-import { generateLookStandIn, prepareGarmentStandIn } from "./stand-in-image-ai";
+import { editLookStandIn, generateLookStandIn, prepareGarmentStandIn } from "./stand-in-image-ai";
 
 /** Identifies one job run, for logs, the ai_calls record and test faults. */
 export interface AiTask {
@@ -50,6 +52,15 @@ export interface LookInputs {
   /** The model's front, left and right photos. */
   model: Buffer[];
   pose: Buffer;
+  background: Buffer;
+}
+
+/** What step 2 sends with the `base-edit` strategy, in this order. */
+export interface BaseEditInputs {
+  /** The model's base photo in the pose (`model_poses`): always the first image. */
+  base: Buffer;
+  /** The front and worn panels, or the whole sheet for older items. */
+  garment: Buffer[];
   background: Buffer;
 }
 
@@ -87,7 +98,7 @@ const MAX_INPUT_EDGE = 1024;
  *   problem → defer the job (429 and account problems also pause every worker);
  * - anything else (a timeout, refused photos): this row failed → fail and refund it.
  *
- * Step 1 (catalog) uses OpenAI when AI_PROVIDER=openai; step 2 still uses the stand-in.
+ * With AI_PROVIDER=openai every step calls OpenAI; otherwise Sharp stand-ins answer, free.
  */
 @Injectable()
 export class AiGateway {
@@ -165,6 +176,36 @@ export class AiGateway {
     });
   }
 
+  /**
+   * Step 2, `base-edit` strategy: the model's base photo (already in the pose) with only the
+   * clothes and the background changed. 3–4 images instead of `generateLook`'s 6–8.
+   */
+  async editLook(task: AiTask, inputs: BaseEditInputs, look: LookDescription): Promise<Buffer> {
+    const images = [inputs.base, ...inputs.garment, inputs.background];
+    if (!this.openAiSettings) {
+      return this.run(
+        task,
+        standInCall("generation", "generation.base-edit", images),
+        async () => ({
+          image: await editLookStandIn(inputs, this.grayscale),
+        }),
+      );
+    }
+    const names = [
+      "model-pose",
+      ...inputs.garment.map((_, index) => `garment-${index + 1}`),
+      "background",
+    ];
+    return this.editImage(task, this.openAiSettings, {
+      referenceType: "generation",
+      promptVersion: BASE_EDIT_PROMPT_VERSION,
+      prompt: baseEditPrompt(look),
+      size: GENERATION_SIZE,
+      quality: this.openAiSettings.generationQuality,
+      images: await Promise.all(images.map((image, index) => toEditImage(names[index], image))),
+    });
+  }
+
   /** One OpenAI image edit, recorded with everything the API answered. */
   private editImage(
     task: AiTask,
@@ -199,7 +240,13 @@ export class AiGateway {
       promptVersion,
       request: {
         ...request,
-        images: images.map(({ name, type, data }) => ({ name, type, bytes: data.length })),
+        images: images.map(({ name, type, data, width, height }) => ({
+          name,
+          type,
+          bytes: data.length,
+          width,
+          height,
+        })),
       },
       inputImages: images.length,
       inputBytes: totalBytes(images.map(({ data }) => data)),
@@ -369,7 +416,10 @@ function emptyRecord() {
 
 /** Upright (EXIF), at most MAX_INPUT_EDGE px, JPEG: a format the API accepts, with fewer tokens. */
 async function toEditImage(name: string, image: Buffer): Promise<EditImage> {
-  const data = await sharp(image, { failOn: "warning", limitInputPixels: MAX_IMAGE_PIXELS })
+  const { data, info } = await sharp(image, {
+    failOn: "warning",
+    limitInputPixels: MAX_IMAGE_PIXELS,
+  })
     .rotate()
     .resize({
       width: MAX_INPUT_EDGE,
@@ -379,8 +429,14 @@ async function toEditImage(name: string, image: Buffer): Promise<EditImage> {
     })
     .flatten({ background: "#ffffff" })
     .jpeg({ quality: 90 })
-    .toBuffer();
-  return { name: `${name}.jpg`, type: "image/jpeg", data };
+    .toBuffer({ resolveWithObject: true });
+  return {
+    name: `${name}.jpg`,
+    type: "image/jpeg",
+    data,
+    width: info.width,
+    height: info.height,
+  };
 }
 
 /** Results are stored as WebP. Also proves the bytes are an image. */

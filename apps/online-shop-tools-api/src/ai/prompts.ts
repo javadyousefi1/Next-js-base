@@ -187,3 +187,47 @@ export function generationPrompt(look: LookDescription): string {
     "A real photograph, not an illustration or a 3D render: true-to-life colors without filters (the item's color unchanged by the scene's light), fine detail in the fabric. Exactly one person. A vertical photo with the model centered. No text, watermark, logo, frame or border added to the image.",
   ].join("\n");
 }
+
+// ── Step 2, `base-edit` strategy: change the clothes and the background of a base photo ──
+
+/** Prompt version of the `base-edit` strategy. Change the text → bump it. */
+export const BASE_EDIT_PROMPT_VERSION = "base-edit-v1";
+
+/**
+ * Step 2 with the `base-edit` strategy: image 1 is the model's base photo, already in the pose.
+ * Only the clothes and the background change; the person, her pose and the framing stay. The
+ * garment comes as its front and worn panels (or the whole sheet for older items), then the
+ * background, so the images are 1, 2–3 (or 2) and the last.
+ */
+export function baseEditPrompt(look: LookDescription): string {
+  const { garment, model } = look;
+  const type = GARMENT_TYPES[garment.garmentType];
+  const item = type.prompt;
+  const material = GARMENT_MATERIALS[garment.material];
+  const owner = AUDIENCE[garment.audience].owner;
+  const hijab = model.gender === ModelGender.Female && model.hasHijab === true;
+  const panels = look.garmentImages === "panels";
+  const background = panels ? 4 : 3;
+  const garmentRoles = panels
+    ? `Image 2: the ${item} from the front. Image 3: the ${item} worn by a faceless figure, to show how it fits (ignore that figure).`
+    : `Image 2: a reference sheet of the ${item}: its front, its back, and the ${item} worn by a faceless figure to show how it fits (ignore that figure).`;
+  const garmentImages = panels ? "images 2–3" : "image 2";
+
+  return [
+    `TASK: edit image 1, a photo of ${modelNoun(model)}, into a professional e-commerce photo for an online clothing store: the same person, in the same pose, now wearing one ${owner} ${item}, in a new place.`,
+    `The input images, in order. Image 1: the person, the authority for identity, body, pose, framing and camera angle. ${garmentRoles} Image ${background}: the new background.`,
+
+    `KEEP FROM IMAGE 1, unchanged: the face and every facial feature, the skin tone, the hair (color, length, style)${hijab ? ", the headscarf (hijab) exactly as it is, covering all her hair and her neck" : ""}, the body's shape and proportions, the pose of the head, arms, hands, legs and feet, the camera angle and the framing (${FRAMING[look.pose]}). Do not beautify, slim, reshape or re-pose the person.`,
+
+    `THE ITEM, from ${garmentImages}: replace what the person wears with exactly this ${item}.` +
+      (material ? ` Its fabric is ${material}.` : "") +
+      colorLine(garment.color),
+    "Keep every detail of the item exactly: the color and shade, the fabric's texture and sheen, prints, embroidery, logos and text (their scale, position and direction), buttons (their number and place), zippers, pockets, seams and stitching, the neckline and collar (their exact shape), the sleeve and hem length, and the fit and silhouette. Do not redesign, simplify, recolor or invent anything. The words here only name the item: wherever they and its images disagree, the images are right. Text on the item is only as readable as in its images: never invent letters.",
+    "It drapes and folds naturally on this body in this pose, with gravity, sitting as in the worn reference (shoulder seams on the shoulders, the hem at the same height). The whole item is visible.",
+    `Besides the item, plain clothes in place of anything else the person wore: ${LOOK_CLOTHES[type.category]}, nothing with logos, prints or strong colors. No jewelry, watch, bag, hat, sunglasses or belt${hijab ? " (the headscarf stays)" : ""}.`,
+
+    `THE BACKGROUND: replace image 1's background with the scene of image ${background}, ${SETTING[look.background]}; keep that scene as it is, with no new objects or people. Relight the person to match it: the same light direction and color temperature, realistic contact shadows on the ground, correct perspective and scale. The background slightly softer than the person; the person and the item tack-sharp.`,
+
+    "A real photograph: true-to-life colors, natural skin with visible texture, realistic hands. Exactly one person. No text, watermark, logo, frame or border added.",
+  ].join("\n");
+}

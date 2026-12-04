@@ -16,6 +16,8 @@ import {
 } from "../src/ai/openai-images.client";
 import { estimateCostUsd } from "../src/ai/openai-pricing";
 import {
+  BASE_EDIT_PROMPT_VERSION,
+  baseEditPrompt,
   CATALOG_PROMPT_VERSION,
   CATALOG_SHEET_SIZE,
   GENERATION_PROMPT_VERSION,
@@ -317,7 +319,13 @@ describe("AI gateway with OpenAI", () => {
     const request = record.request as { prompt: string; quality: string; images: unknown[] };
     assert.equal(request.quality, "low");
     assert.match(request.prompt, /ghost mannequin/);
-    assert.deepEqual(Object.keys(request.images[0] as object), ["name", "type", "bytes"]);
+    assert.deepEqual(Object.keys(request.images[0] as object), [
+      "name",
+      "type",
+      "bytes",
+      "width",
+      "height",
+    ]);
   });
 
   it("records a 429, pauses every worker for Retry-After and defers the job", async () => {
@@ -374,6 +382,69 @@ describe("AI gateway with OpenAI", () => {
     assert.match(prompt, /the images are right/);
     assert.equal(log.records[0].promptVersion, GENERATION_PROMPT_VERSION);
     assert.equal(log.records[0].referenceType, "generation");
+  });
+
+  it("base-edit sends the base photo first, then the garment and the background", async () => {
+    const b64 = await webpBase64();
+    const { fetchFn, requests } = fakeFetch(() =>
+      json(200, { created: 1, data: [{ b64_json: b64 }], usage: USAGE }),
+    );
+    const { ai, log } = gateway(fetchFn);
+    const base = await testPng(800, 1200, "green");
+    const png = await testPng();
+    await ai.editLook(
+      task,
+      { base, garment: [png, png], background: png },
+      {
+        garment: testPromptGarment(CatalogAudience.Women),
+        garmentImages: "panels",
+        model: { gender: ModelGender.Female, hasHijab: true },
+        pose: PoseName.FullBody,
+        background: BackgroundName.Outdoor,
+      },
+    );
+
+    const form = requests[0].init.body as FormData;
+    const images = form.getAll("image[]") as File[];
+    assert.deepEqual(
+      images.map((image) => image.name),
+      ["model-pose.jpg", "garment-1.jpg", "garment-2.jpg", "background.jpg"],
+    );
+    assert.equal(form.get("size"), GENERATION_SIZE);
+    assert.equal(form.get("quality"), "medium");
+    assert.equal(form.get("input_fidelity"), null, "gpt-image-2 refuses it");
+    const prompt = String(form.get("prompt"));
+    assert.match(prompt, /Image 1: the person, the authority for identity/);
+    assert.match(prompt, /Image 2: the hoodie from the front\. Image 3: the hoodie worn/);
+    assert.match(prompt, /Image 4: the new background/);
+    assert.match(prompt, /THE ITEM, from images 2–3/);
+    assert.match(prompt, /the headscarf \(hijab\) exactly as it is/);
+    assert.match(prompt, /Its main color is charcoal grey/);
+
+    const [record] = log.records;
+    assert.equal(record.promptVersion, BASE_EDIT_PROMPT_VERSION);
+    assert.equal(record.inputImages, 4);
+    const sent = (record.request as { images: { name: string; width: number; height: number }[] })
+      .images;
+    assert.deepEqual(
+      { name: sent[0].name, width: sent[0].width, height: sent[0].height },
+      { name: "model-pose.jpg", width: 683, height: 1024 },
+      "each image's size is recorded, after scaling to 1024 px",
+    );
+  });
+
+  it("base-edit names a whole sheet as image 2 and the background as image 3", () => {
+    const prompt = baseEditPrompt({
+      garment: testPromptGarment(CatalogAudience.Men),
+      garmentImages: "sheet",
+      model: { gender: ModelGender.Male, hasHijab: null },
+      pose: PoseName.UpperBody,
+      background: BackgroundName.Studio,
+    });
+    assert.match(prompt, /Image 2: a reference sheet of the hoodie/);
+    assert.match(prompt, /Image 3: the new background/);
+    assert.match(prompt, /a waist-up shot/);
+    assert.doesNotMatch(prompt, /headscarf/);
   });
 
   it("names a whole sheet as one image, and no headscarf without one", () => {

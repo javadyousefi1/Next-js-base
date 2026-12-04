@@ -19,7 +19,7 @@ type ImagePickerProps = {
   error?: string;
 };
 
-/** One choice of the test form, made by clicking a picture (a radio group of thumbnails). */
+/** One choice made by clicking a picture (a radio group of thumbnails): the test and base-photo forms. */
 export function ImagePicker({
   id,
   label,

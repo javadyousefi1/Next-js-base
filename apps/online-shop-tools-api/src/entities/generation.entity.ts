@@ -16,7 +16,17 @@ export interface GenerationInputs {
   modelKeys: { front: string; left: string; right: string };
   poseKey: string;
   backgroundKey: string;
+  /** The model's base photo in the pose (`model_poses`): only with the `base-edit` strategy. */
+  modelPoseKey?: string;
 }
+
+/**
+ * How the picture is made. `full-generation`: drawn from every input (the garment, the
+ * model's three photos, the pose and the background). `base-edit`: the model's base photo in
+ * the pose, with only the clothes and the background changed (fewer inputs, the person kept).
+ */
+export const GENERATION_STRATEGIES = ["full-generation", "base-edit"] as const;
+export type GenerationStrategy = (typeof GENERATION_STRATEGIES)[number];
 
 /**
  * A seller's request for one final picture (step 2): a model wearing one of their
@@ -26,6 +36,7 @@ export interface GenerationInputs {
 @Entity("generations")
 @Check("generations_status_check", `status IN ('queued', 'retrying', 'completed', 'failed')`)
 @Check("generations_attempt_check", "attempt > 0")
+@Check("generations_strategy_check", `strategy IN ('full-generation', 'base-edit')`)
 @Check("generations_recovery_count_check", "recovery_count >= 0")
 // Declared in the migration: one has descending columns, one is partial.
 @Index("generations_owner_created_idx", { synchronize: false })
@@ -71,4 +82,7 @@ export class Generation extends JobRow {
 
   @Column({ type: "jsonb" })
   inputs: GenerationInputs;
+
+  @Column({ type: "varchar", length: 20, default: "full-generation" })
+  strategy: GenerationStrategy;
 }

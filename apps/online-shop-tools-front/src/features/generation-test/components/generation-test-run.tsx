@@ -35,6 +35,7 @@ export function GenerationTestRun() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold">{t("title")}</h2>
+            {run.strategy && <span className="text-sm text-muted-foreground">{run.strategy}</span>}
             {run.status && (
               <Badge variant={run.statusVariant}>
                 {run.pending && <Spinner data-icon="inline-start" />}

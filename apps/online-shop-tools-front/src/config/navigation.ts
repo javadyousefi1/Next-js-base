@@ -1,5 +1,6 @@
 import {
   BotIcon,
+  ContactRoundIcon,
   CreditCardIcon,
   FlaskConicalIcon,
   ImageIcon,
@@ -28,6 +29,7 @@ type NavLabelKey =
   | "models"
   | "poses"
   | "backgrounds"
+  | "modelPoses"
   | "creditManagement"
   | "creditPackages"
   | "creditSettings"
@@ -78,6 +80,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           { href: ROUTES.models, labelKey: "models", icon: UserRoundIcon },
           { href: ROUTES.poses, labelKey: "poses", icon: ImageIcon },
           { href: ROUTES.backgrounds, labelKey: "backgrounds", icon: MountainIcon },
+          { href: ROUTES.modelPoses, labelKey: "modelPoses", icon: ContactRoundIcon },
         ],
       },
       {

@@ -57,6 +57,11 @@ export function useGenerationsColumns(): DataTableColumn<Generation>[] {
       ),
     },
     {
+      id: "strategy",
+      header: t("columns.strategy"),
+      cell: (row) => <Badge variant="outline">{t(`strategies.${row.strategy}`)}</Badge>,
+    },
+    {
       id: "creditsCharged",
       header: t("columns.creditsCharged"),
       cell: (row) => <span dir="ltr">{row.creditsCharged.toLocaleString("fa-IR")}</span>,

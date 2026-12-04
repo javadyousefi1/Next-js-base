@@ -38,6 +38,31 @@ export async function generateLookStandIn(
   );
 }
 
+/**
+ * Step 2 stand-in, `base-edit` strategy: the base photo and the garment's images side by side
+ * on the background.
+ */
+export async function editLookStandIn(
+  inputs: { base: Buffer; garment: Buffer[]; background: Buffer },
+  grayscale: boolean,
+): Promise<Buffer> {
+  const [width, height] = [1536, 1024];
+  const background = await sharp(inputs.background, { limitInputPixels: MAX_IMAGE_PIXELS })
+    .resize({ width, height, fit: "cover" })
+    .png()
+    .toBuffer();
+  const panels = await Promise.all(
+    [inputs.base, ...inputs.garment].map((image) => fit(image, 480, 900)),
+  );
+  return render(
+    width,
+    height,
+    "#ffffff",
+    [{ input: background, left: 0, top: 0 }, ...place(panels, 32)],
+    grayscale,
+  );
+}
+
 interface Panel {
   data: Buffer;
   width: number;

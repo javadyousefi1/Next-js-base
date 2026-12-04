@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { jobStatusSchema } from "@/features/catalog-items/schemas/catalog-item.schema";
+import { generationStrategySchema } from "@/features/generations/schemas/generation.schema";
 import { envelope } from "@/lib/backend-envelope";
 import { useApiMutation, useApiQuery } from "@/lib/query/api-hooks";
 
@@ -20,6 +21,7 @@ const backendItemSchema = z
   .object({
     id: z.string(),
     status: jobStatusSchema,
+    strategy: generationStrategySchema,
     resultUrl: z.string().nullable(),
     failureReason: z.string().nullable(),
     createdAt: z.string(),

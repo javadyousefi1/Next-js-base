@@ -28,6 +28,7 @@ export function useGenerationTestRun() {
   const t = useTranslations("GenerationTest");
   const tStatus = useTranslations("CatalogItems.statuses");
   const tAiStatus = useTranslations("AiCalls.statuses");
+  const tStrategy = useTranslations("Generations.strategies");
   const [{ item: id }, setQuery] = useQueryStates(generationTestSearchParams);
   const item = useGenerationTestItemQuery(id);
   const calls = useAiCallsListQuery(
@@ -67,6 +68,7 @@ export function useGenerationTestRun() {
     loadError: item.error ? t("run.loadError", { message: item.error.message }) : null,
     pending,
     status: data ? tStatus(data.status) : null,
+    strategy: data ? t("run.strategy", { strategy: tStrategy(data.strategy) }) : null,
     statusVariant: badgeVariant(failed, pending),
     failureReason: data?.failureReason ?? null,
     resultUrl: data?.resultUrl ?? null,

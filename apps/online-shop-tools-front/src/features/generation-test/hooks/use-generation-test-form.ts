@@ -4,8 +4,14 @@ import { useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
 import { useState, type FormEvent } from "react";
 
+import { ROUTES } from "@/config/routes";
 import { useBackgroundsListQuery } from "@/features/backgrounds/backgrounds.api";
 import { useCatalogItemsListQuery } from "@/features/catalog-items/catalog-items.api";
+import {
+  GENERATION_STRATEGIES,
+  type GenerationStrategy,
+} from "@/features/generations/schemas/generation.schema";
+import { useModelPosesListQuery } from "@/features/model-poses/model-poses.api";
 import { useModelsListQuery } from "@/features/models/models.api";
 import { usePosesListQuery } from "@/features/poses/poses.api";
 
@@ -27,7 +33,9 @@ const ERROR_KEYS = {
   backgroundId: "form.backgroundRequired",
 } as const;
 
-type Choices = Record<keyof GenerationTestInput, string | null>;
+type Choices = Record<Exclude<keyof GenerationTestInput, "strategy">, string | null> & {
+  strategy: GenerationStrategy;
+};
 
 /**
  * The test form: a completed catalog item (any seller's), a model, a pose and a background, each
@@ -43,6 +51,7 @@ export function useGenerationTestForm() {
     modelId: null,
     poseId: null,
     backgroundId: null,
+    strategy: "full-generation",
   });
   const [touched, setTouched] = useState(false);
   const create = useCreateGenerationTestMutation();
@@ -51,13 +60,26 @@ export function useGenerationTestForm() {
   const models = useModelsListQuery(PAGE);
   const poses = usePosesListQuery({ ...PAGE, name: null });
   const backgrounds = useBackgroundsListQuery({ ...PAGE, name: null });
+  const baseEdit = choices.strategy === "base-edit";
+  const pairChosen = Boolean(choices.modelId && choices.poseId);
+  const base = useModelPosesListQuery(
+    { modelId: choices.modelId, poseId: choices.poseId },
+    baseEdit && pairChosen,
+  );
+  const baseImageUrl = base.data?.items[0]?.imageUrl ?? null;
+
+  const baseHint = (chosen: boolean, loading: boolean, found: boolean) => {
+    if (!chosen) return t("form.pickModelPose");
+    if (loading) return null;
+    return found ? t("form.baseReady") : t("form.baseMissing");
+  };
 
   const parsed = generationTestInputSchema.safeParse(choices);
   const errorOf = (field: keyof typeof ERROR_KEYS) =>
     touched && parsed.error?.issues.some(({ path }) => path[0] === field)
       ? t(ERROR_KEYS[field])
       : undefined;
-  const pick = (field: keyof Choices) => (value: string) =>
+  const pick = (field: Exclude<keyof Choices, "strategy">) => (value: string) =>
     setChoices((current) => ({ ...current, [field]: value }));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -137,6 +159,22 @@ export function useGenerationTestForm() {
         error: errorOf("backgroundId"),
       },
     ],
+    strategies: GENERATION_STRATEGIES.map((value) => ({
+      value,
+      label: t(`form.strategies.${value}`),
+    })),
+    strategy: choices.strategy,
+    setStrategy: (strategy: GenerationStrategy) =>
+      setChoices((current) => ({ ...current, strategy })),
+    /** Only with `base-edit`: the chosen model's base photo in the chosen pose, if it has one. */
+    base: baseEdit
+      ? {
+          hint: baseHint(pairChosen, base.isPending, Boolean(baseImageUrl)),
+          imageUrl: baseImageUrl,
+          missing: pairChosen && !base.isPending && !baseImageUrl,
+          addHref: ROUTES.modelPoses,
+        }
+      : null,
     formError: create.error ? t("form.error", { message: create.error.message }) : null,
     isSubmitting: create.isPending,
     onSubmit: submit,

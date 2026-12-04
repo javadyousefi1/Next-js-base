@@ -4,7 +4,11 @@ import { paginatedResponse, toBackendPage } from "@/lib/backend-envelope";
 import { imageSrc } from "@/lib/image-src";
 import { useApiQuery } from "@/lib/query/api-hooks";
 
-import { jobStatusSchema, type GenerationsListParams } from "./schemas/generation.schema";
+import {
+  generationStrategySchema,
+  jobStatusSchema,
+  type GenerationsListParams,
+} from "./schemas/generation.schema";
 
 /** The ONLY file that knows the backend's admin generations oversight API. */
 export const ADMIN_GENERATIONS_ENDPOINT = "/admin/generations";
@@ -32,6 +36,7 @@ const backendGenerationSchema = z.object({
   modelId: z.string(),
   poseId: z.string(),
   backgroundId: z.string(),
+  strategy: generationStrategySchema,
   status: jobStatusSchema,
   resultUrl: z.string().nullable(),
   failureReason: z.string().nullable(),

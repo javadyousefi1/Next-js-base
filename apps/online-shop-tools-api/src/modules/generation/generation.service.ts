@@ -9,6 +9,7 @@ import { pageWindow, paginated } from "../../common/helpers/paginated";
 import { Background } from "../../entities/background.entity";
 import { CatalogItem } from "../../entities/catalog-item.entity";
 import { Generation, GenerationInputs } from "../../entities/generation.entity";
+import { ModelPose } from "../../entities/model-pose.entity";
 import { Model } from "../../entities/model.entity";
 import { Pose } from "../../entities/pose.entity";
 import { StorageService } from "../../services/storage/storage.service";
@@ -17,7 +18,7 @@ import { panelKey, SHEET_PANELS } from "../catalog/catalog-sheet";
 import { CatalogView } from "../catalog/catalog.types";
 import { chargeCredits, readCreditSettings } from "../wallet/ledger";
 import { AdminListGenerationsDto } from "./dto/admin-list-generations.dto";
-import { CreateGenerationDto } from "./dto/create-generation.dto";
+import { CreateGenerationDto, TestGenerationDto } from "./dto/create-generation.dto";
 import { ListGenerationsDto } from "./dto/list-generations.dto";
 import { generationJobs } from "./generation-job";
 
@@ -30,6 +31,7 @@ export class GenerationService {
     @InjectRepository(Model) private readonly models: Repository<Model>,
     @InjectRepository(Pose) private readonly poses: Repository<Pose>,
     @InjectRepository(Background) private readonly backgrounds: Repository<Background>,
+    @InjectRepository(ModelPose) private readonly modelPoses: Repository<ModelPose>,
     private readonly storage: StorageService,
     private readonly aiUsage: AiUsageService,
   ) {}
@@ -38,10 +40,11 @@ export class GenerationService {
    * Checks the seller's choices, copies their image keys, and in one transaction
    * charges the current generation cost and saves the request and its job. Not
    * enough credits: 402 and nothing is saved. The result arrives later through `detail`.
+   * Sellers always get `full-generation`; only the admin's test picks a strategy.
    */
   async create(
     ownerId: string,
-    dto: CreateGenerationDto,
+    dto: CreateGenerationDto | TestGenerationDto,
     { test = false }: { test?: boolean } = {},
   ) {
     const inputs = await this.collectInputs(ownerId, dto, test);
@@ -68,6 +71,7 @@ export class GenerationService {
       status: "queued",
       resultKey: null,
       failureReason: null,
+      strategy: "strategy" in dto && dto.strategy ? dto.strategy : "full-generation",
       creditsCharged: cost,
       createdAt,
     } as Generation);
@@ -128,7 +132,8 @@ export class GenerationService {
   async adminArchive(id: string) {
     const row = await this.generations.findOneBy({ id });
     if (!row) throw new NotFoundException("Generation not found");
-    const { garmentKey, garmentPanelKeys, modelKeys, poseKey, backgroundKey } = row.inputs;
+    const { garmentKey, garmentPanelKeys, modelKeys, poseKey, backgroundKey, modelPoseKey } =
+      row.inputs;
     const prompt = await this.aiUsage.latestPromptText(generationJobs.referenceType, id);
     return downloadArchive(
       this.storage,
@@ -144,6 +149,7 @@ export class GenerationService {
         { name: "model/left", key: modelKeys.left },
         { name: "model/right", key: modelKeys.right },
         { name: "pose", key: poseKey },
+        ...(modelPoseKey ? [{ name: "model-pose", key: modelPoseKey }] : []),
         { name: "background", key: backgroundKey },
       ],
       prompt ? [{ name: "prompt.txt", text: prompt }] : [],
@@ -152,11 +158,12 @@ export class GenerationService {
 
   /**
    * Each choice must exist and be usable by this seller; returns their image keys. An
-   * admin's test may use any seller's catalog item and any model.
+   * admin's test may use any seller's catalog item and any model. `base-edit` also needs the
+   * model's base photo in the pose (one the admin uploaded): 409 without it.
    */
   private async collectInputs(
     ownerId: string,
-    dto: CreateGenerationDto,
+    dto: CreateGenerationDto | TestGenerationDto,
     anyOwner: boolean,
   ): Promise<GenerationInputs> {
     const [item, model, pose, background] = await Promise.all([
@@ -185,6 +192,18 @@ export class GenerationService {
       throw new ConflictException("The catalog item is not ready yet");
     }
 
+    let modelPoseKey: string | undefined;
+    if ("strategy" in dto && dto.strategy === "base-edit") {
+      const modelPose = await this.modelPoses.findOne({
+        select: { id: true, imageKey: true },
+        where: { modelId: model.id, poseId: pose.id },
+      });
+      if (!modelPose) {
+        throw new ConflictException("This model has no base photo in this pose yet");
+      }
+      modelPoseKey = modelPose.imageKey;
+    }
+
     const hasPanels = await this.storage.exists(panelKey(item.id, SHEET_PANELS[0]));
     return {
       garmentKey: item.resultKey,
@@ -198,12 +217,14 @@ export class GenerationService {
       modelKeys: { front: model.frontKey, left: model.leftKey, right: model.rightKey },
       poseKey: pose.imageKey,
       backgroundKey: background.imageKey,
+      ...(modelPoseKey && { modelPoseKey }),
     };
   }
 
   /** The result is served only through a signed link, valid for 5 minutes. */
   private async toResponse(generation: Generation) {
-    const { id, catalogId, modelId, poseId, backgroundId, status, resultKey } = generation;
+    const { id, catalogId, modelId, poseId, backgroundId, status, resultKey, strategy } =
+      generation;
     const { failureReason, creditsCharged, createdAt } = generation;
     const resultUrl =
       status === "completed" && resultKey ? await this.storage.signedImageUrl(resultKey) : null;
@@ -213,6 +234,7 @@ export class GenerationService {
       modelId,
       poseId,
       backgroundId,
+      strategy,
       status,
       resultUrl,
       failureReason,

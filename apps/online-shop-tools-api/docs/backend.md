@@ -311,6 +311,20 @@ panel, `POST /admin/catalog-items/test` (multipart, same fields as `POST /api/ca
 creates an item owned by the admin **without charging credits** and runs it through the
 real worker and AI; `GET /admin/catalog-items/:id` follows it.
 
+**Two step-2 strategies** (`generations.strategy`), to compare on the same inputs:
+`full-generation` (above: garment, the model's three photos, pose, background — 6–8 images,
+prompt `generation-v3`) and `base-edit`: the model's **base photo in the pose**
+(`model_poses`, one per model and pose, uploaded by the admin) is image 1, then the garment's
+front and worn panels (or the sheet), then the background — 3–4 images, prompt
+`base-edit-v1`: keep the person, pose and framing of image 1, change only the clothes and the
+background. Sellers always get `full-generation`; `POST /admin/generations/test` takes
+`strategy` (409 when the pair has no base photo). Base photos: `GET/POST
+/admin/model-poses` (multipart `modelId`, `poseId`, `image`, portrait only; a POST for a pair
+that has one replaces its photo under a new key), `DELETE /admin/model-poses/:id`,
+`GET /admin/model-poses/:id/image`. Old photos are never deleted: generations copy the key at
+request time. `ai_calls.request.images[]` records each sent image's width and height; the
+stand-in records `generation.base-edit` as the operation.
+
 **Download everything as a zip:** `GET /admin/catalog-items/:id/download` and
 `GET /admin/generations/:id/download` answer one zip (`application/zip`, store-only,
 `src/common/helpers/zip.ts`, no dependency). A catalog item: `photos/{front,back,worn}`,

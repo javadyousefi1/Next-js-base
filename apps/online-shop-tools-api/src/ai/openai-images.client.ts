@@ -17,6 +17,9 @@ export interface EditImage {
   name: string;
   type: "image/png" | "image/webp" | "image/jpeg";
   data: Buffer;
+  /** Its size in px, for the ai_calls record only (not sent). */
+  width?: number;
+  height?: number;
 }
 
 /** The form fields we send. Images go as repeated `image[]` parts, in this order. */

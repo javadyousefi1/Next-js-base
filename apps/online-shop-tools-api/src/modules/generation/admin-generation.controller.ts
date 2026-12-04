@@ -16,7 +16,7 @@ import { JwtGuard } from "../../common/guards/jwt.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { UserRole } from "../../entities/user.entity";
 import { AdminListGenerationsDto } from "./dto/admin-list-generations.dto";
-import { CreateGenerationDto } from "./dto/create-generation.dto";
+import { TestGenerationDto } from "./dto/create-generation.dto";
 import { GenerationService } from "./generation.service";
 
 @ApiTags("Admin: generations")
@@ -36,11 +36,11 @@ export class AdminGenerationController {
   /**
    * The admin tries step 2 from the panel: a normal generation owned by the admin,
    * processed by the real worker and AI, but free. Any seller's completed catalog item
-   * and any model may be used.
+   * and any model may be used, with either strategy.
    */
   @Post("test")
   @ApiOperation({ summary: "Test the final picture step, without credits" })
-  test(@CurrentUser("id") adminId: string, @Body() dto: CreateGenerationDto) {
+  test(@CurrentUser("id") adminId: string, @Body() dto: TestGenerationDto) {
     return this.generations.create(adminId, dto, { test: true });
   }
 

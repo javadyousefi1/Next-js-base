@@ -23,6 +23,7 @@ export const ROUTES = {
   aiCalls: "/ai-calls",
   catalogTest: "/catalog-test",
   generationTest: "/generation-test",
+  modelPoses: "/model-poses",
   settings: "/settings",
 } as const;
 

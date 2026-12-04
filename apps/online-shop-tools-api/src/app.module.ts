@@ -11,6 +11,7 @@ import { ColorModule } from "./modules/color/color.module";
 import { GenerationWorkerModule } from "./modules/generation/generation-worker.module";
 import { GenerationModule } from "./modules/generation/generation.module";
 import { HealthModule } from "./modules/health/health.module";
+import { ModelPoseModule } from "./modules/model-pose/model-pose.module";
 import { ModelModule } from "./modules/model/model.module";
 import { PoseModule } from "./modules/pose/pose.module";
 import { UserModule } from "./modules/user/user.module";
@@ -37,6 +38,7 @@ export class AppModule {
         UserModule,
         HealthModule.register({ withWorker }),
         ModelModule,
+        ModelPoseModule,
         PoseModule,
         BackgroundModule,
         WalletModule,
