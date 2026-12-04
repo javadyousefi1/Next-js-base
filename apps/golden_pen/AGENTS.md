@@ -28,7 +28,7 @@ Cross-feature refresh is explicit: a mutation that changes users or invite links
   (`/users*`, `/user-invite-links*`, below); the super-admin `/users`, `/invite-links`, `/identity-requests` and
   `/profile` still use the old `/User/*` paths (and their mocks) until their phase.
 - `features/auth/auth.backend.ts` is the ONLY file that knows the backend's auth contract
-  (`/auth/login|verify-otp|register|refresh-token|logout`, `/users/me`). Endpoint paths live in the feature that owns them (`AUTH_ENDPOINTS`, `USERS_ENDPOINT`, …).
+  (`/auth/login|request-otp|resend-otp|verify-otp|register|refresh-token|logout`, `/users/me`). Endpoint paths live in the feature that owns them (`AUTH_ENDPOINTS`, `USERS_ENDPOINT`, …).
 - `REGISTER_ROLE_ID = 2` (lawyer): this panel registers lawyers. Roles: `super-admin`, `lawyer`, `intern`, `client`.
 - Errors are problem responses: `title` = code, `detail` = message (`bffError` also forwards the old `errors[].code`).
 
@@ -38,7 +38,7 @@ Cross-feature refresh is explicit: a mutation that changes users or invite links
 password: POST /api/auth/login        → {phoneNumber, password} → {requiresOtp, tokens} → GET /users/me → cookies
 otp:      POST /api/auth/otp/send     → POST /auth/request-otp {phoneNumber} → 204 (backend SMSes a code)
           POST /api/auth/otp/verify   → {phoneNumber, code} → Tokens → GET /users/me → cookies
-          POST /api/auth/otp/resend   → same as send (no resend endpoint; 60 s cooldown in the UI)
+          POST /api/auth/otp/resend   → PUT /auth/resend-otp {phoneNumber} → 204 (60 s cooldown in the UI)
 register: POST /api/auth/register     → {firstName, lastName, phone, roleId, password} → Tokens → signed in (no OTP)
 logout:   POST /api/auth/logout       → best-effort POST /auth/logout {refreshToken}, clears both cookies
 ```

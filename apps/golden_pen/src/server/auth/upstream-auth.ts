@@ -42,12 +42,16 @@ export async function upstreamPasswordLogin(input: PasswordLoginInput) {
   return withUser(tokens);
 }
 
-/**
- * `POST /auth/request-otp` → 204: the backend sends an SMS code. There is no resend endpoint, so
- * "send the code again" is this call too.
- */
+/** `POST /auth/request-otp` → 204: the backend sends an SMS code. */
 export function upstreamOtpSend(input: OtpSendInput) {
   return upstream.post(AUTH_ENDPOINTS.requestOtp, toOtpSendBody(input), {
+    schema: ignoredResponse,
+  });
+}
+
+/** `PUT /auth/resend-otp` → 204: the backend sends the code again. */
+export function upstreamOtpResend(input: OtpSendInput) {
+  return upstream.put(AUTH_ENDPOINTS.resendOtp, toOtpSendBody(input), {
     schema: ignoredResponse,
   });
 }

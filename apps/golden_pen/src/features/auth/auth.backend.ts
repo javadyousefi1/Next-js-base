@@ -20,6 +20,7 @@ import type {
 export const AUTH_ENDPOINTS = {
   login: "/auth/login",
   requestOtp: "/auth/request-otp",
+  resendOtp: "/auth/resend-otp",
   register: "/auth/register",
   verifyOtp: "/auth/verify-otp",
   refresh: "/auth/refresh-token",
@@ -36,7 +37,7 @@ export function toPasswordLoginBody(input: PasswordLoginInput) {
   return { phoneNumber: input.phoneNumber, password: input.password };
 }
 
-/** `POST /auth/request-otp` body: the backend SMSes a code (204). Also how "resend" works. */
+/** `POST /auth/request-otp` and `PUT /auth/resend-otp` body: the backend SMSes a code (204). */
 export function toOtpSendBody(input: OtpSendInput) {
   return { phoneNumber: input.phoneNumber };
 }

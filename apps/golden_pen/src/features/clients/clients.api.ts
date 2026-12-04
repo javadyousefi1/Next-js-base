@@ -84,7 +84,8 @@ export function toBackendProfile(values: ClientFormValues) {
   };
 }
 
-const userTypeSchema = z.union([z.literal(1), z.literal(2)]);
+// The OpenAPI document allows numbers as strings too (`integer|string`).
+const userTypeSchema = z.coerce.number().pipe(z.union([z.literal(1), z.literal(2)]));
 
 const backendClientSchema = z.object({
   id: z.string(),
@@ -125,7 +126,7 @@ function toClient(client: z.output<typeof backendClientSchema>) {
 export const clientsListResponse = z
   .object({
     items: z.array(backendClientSchema).nullable(),
-    totalCount: z.number().int().nonnegative(),
+    totalCount: z.coerce.number().int().nonnegative(),
   })
   .transform(({ items, totalCount }): ClientsList => ({
     items: (items ?? []).map(toClient),
@@ -134,10 +135,10 @@ export const clientsListResponse = z
 
 export const clientsSummaryResponse = z
   .object({
-    total: z.number().int(),
-    new30Days: z.number().int(),
-    individual: z.number().int(),
-    legalEntity: z.number().int(),
+    total: z.coerce.number().int(),
+    new30Days: z.coerce.number().int(),
+    individual: z.coerce.number().int(),
+    legalEntity: z.coerce.number().int(),
   })
   .transform((summary): ClientsSummary => summary);
 
@@ -151,7 +152,7 @@ export const clientDetailResponse = z
       email: z.string().nullish(),
       avatarUrl: z.string().nullish(),
     }),
-    identity: z.looseObject({ statusType: z.number().int() }).nullish(),
+    identity: z.looseObject({ statusType: z.coerce.number().int() }).nullish(),
     type: userTypeSchema,
     displayName: z.string(),
     nationalId: z.string().nullish(),

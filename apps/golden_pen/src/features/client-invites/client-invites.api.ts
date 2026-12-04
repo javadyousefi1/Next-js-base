@@ -84,7 +84,7 @@ const backendInviteSchema = z.object({
 export const inviteLinksListResponse = z
   .object({
     items: z.array(backendInviteSchema).nullable(),
-    totalCount: z.number().int().nonnegative(),
+    totalCount: z.coerce.number().int().nonnegative(),
   })
   .transform(({ items, totalCount }): InviteLinksList => ({
     items: (items ?? []).map((link) => ({
@@ -106,12 +106,12 @@ export const inviteLinksListResponse = z
 
 export const inviteSummaryResponse = z
   .object({
-    total: z.number().int(),
-    active: z.number().int(),
-    used: z.number().int(),
-    expired: z.number().int(),
-    revoked: z.number().int(),
-    expiredAndRevoked: z.number().int(),
+    total: z.coerce.number().int(),
+    active: z.coerce.number().int(),
+    used: z.coerce.number().int(),
+    expired: z.coerce.number().int(),
+    revoked: z.coerce.number().int(),
+    expiredAndRevoked: z.coerce.number().int(),
   })
   .transform((summary): InviteSummary => summary);
 
