@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
 import { useState, type FormEvent } from "react";
 
-import { ROUTES } from "@/config/routes";
 import { useBackgroundsListQuery } from "@/features/backgrounds/backgrounds.api";
 import { useCatalogItemsListQuery } from "@/features/catalog-items/catalog-items.api";
 import {
@@ -39,7 +38,7 @@ type Choices = Record<Exclude<keyof GenerationTestInput, "strategy">, string | n
 
 /**
  * The test form: a completed catalog item (any seller's), a model, a pose and a background, each
- * picked by its picture. Submitting sends a free test generation to the real worker and AI, then
+ * picked by its picture (with `base-edit`: one base photo instead of the model and the pose). Submitting sends a free test generation to the real worker and AI, then
  * follows it through `?item=`.
  */
 export function useGenerationTestForm() {
@@ -61,18 +60,9 @@ export function useGenerationTestForm() {
   const poses = usePosesListQuery({ ...PAGE, name: null });
   const backgrounds = useBackgroundsListQuery({ ...PAGE, name: null });
   const baseEdit = choices.strategy === "base-edit";
-  const pairChosen = Boolean(choices.modelId && choices.poseId);
-  const base = useModelPosesListQuery(
-    { modelId: choices.modelId, poseId: choices.poseId },
-    baseEdit && pairChosen,
-  );
-  const baseImageUrl = base.data?.items[0]?.imageUrl ?? null;
-
-  const baseHint = (chosen: boolean, loading: boolean, found: boolean) => {
-    if (!chosen) return t("form.pickModelPose");
-    if (loading) return null;
-    return found ? t("form.baseReady") : t("form.baseMissing");
-  };
+  // With base-edit, the model and the pose come from one base photo (`model_poses`).
+  const bases = useModelPosesListQuery({ modelId: null, poseId: null }, baseEdit);
+  const baseRows = bases.data?.items ?? [];
 
   const parsed = generationTestInputSchema.safeParse(choices);
   const errorOf = (field: keyof typeof ERROR_KEYS) =>
@@ -93,6 +83,7 @@ export function useGenerationTestForm() {
     pickers: [
       {
         id: "catalog",
+        emptyText: t("form.empty"),
         label: t("form.catalog"),
         aspect: "landscape" as const,
         isLoading: catalog.isPending,
@@ -116,36 +107,70 @@ export function useGenerationTestForm() {
         onChange: pick("catalogId"),
         error: errorOf("catalogId"),
       },
-      {
-        id: "model",
-        label: t("form.model"),
-        aspect: "portrait" as const,
-        isLoading: models.isPending,
-        options: (models.data?.items ?? []).map((model) => ({
-          value: model.id,
-          imageUrl: model.images.front,
-          label: model.name,
-        })),
-        value: choices.modelId,
-        onChange: pick("modelId"),
-        error: errorOf("modelId"),
-      },
-      {
-        id: "pose",
-        label: t("form.pose"),
-        aspect: "portrait" as const,
-        isLoading: poses.isPending,
-        options: (poses.data?.items ?? []).map((pose) => ({
-          value: pose.id,
-          imageUrl: pose.imageUrl,
-          label: pose.name,
-        })),
-        value: choices.poseId,
-        onChange: pick("poseId"),
-        error: errorOf("poseId"),
-      },
+      ...(baseEdit
+        ? [
+            {
+              id: "base",
+              label: t("form.base"),
+              aspect: "portrait" as const,
+              isLoading: bases.isPending,
+              emptyText: t("form.baseEmpty"),
+              options: baseRows.map((row) => ({
+                value: row.id,
+                imageUrl: row.imageUrl,
+                label: [row.modelName, row.poseName].filter(Boolean).join(" · "),
+              })),
+              value:
+                baseRows.find(
+                  (row) => row.modelId === choices.modelId && row.poseId === choices.poseId,
+                )?.id ?? null,
+              onChange: (id: string) => {
+                const row = baseRows.find((base) => base.id === id);
+                if (row)
+                  setChoices((current) => ({
+                    ...current,
+                    modelId: row.modelId,
+                    poseId: row.poseId,
+                  }));
+              },
+              error: errorOf("modelId") || errorOf("poseId") ? t("form.baseRequired") : undefined,
+            },
+          ]
+        : [
+            {
+              id: "model",
+              emptyText: t("form.empty"),
+              label: t("form.model"),
+              aspect: "portrait" as const,
+              isLoading: models.isPending,
+              options: (models.data?.items ?? []).map((model) => ({
+                value: model.id,
+                imageUrl: model.images.front,
+                label: model.name,
+              })),
+              value: choices.modelId,
+              onChange: pick("modelId"),
+              error: errorOf("modelId"),
+            },
+            {
+              id: "pose",
+              emptyText: t("form.empty"),
+              label: t("form.pose"),
+              aspect: "portrait" as const,
+              isLoading: poses.isPending,
+              options: (poses.data?.items ?? []).map((pose) => ({
+                value: pose.id,
+                imageUrl: pose.imageUrl,
+                label: pose.name,
+              })),
+              value: choices.poseId,
+              onChange: pick("poseId"),
+              error: errorOf("poseId"),
+            },
+          ]),
       {
         id: "background",
+        emptyText: t("form.empty"),
         label: t("form.background"),
         aspect: "landscape" as const,
         isLoading: backgrounds.isPending,
@@ -164,17 +189,9 @@ export function useGenerationTestForm() {
       label: t(`form.strategies.${value}`),
     })),
     strategy: choices.strategy,
+    // The model and pose are picked differently in each strategy: start them over.
     setStrategy: (strategy: GenerationStrategy) =>
-      setChoices((current) => ({ ...current, strategy })),
-    /** Only with `base-edit`: the chosen model's base photo in the chosen pose, if it has one. */
-    base: baseEdit
-      ? {
-          hint: baseHint(pairChosen, base.isPending, Boolean(baseImageUrl)),
-          imageUrl: baseImageUrl,
-          missing: pairChosen && !base.isPending && !baseImageUrl,
-          addHref: ROUTES.modelPoses,
-        }
-      : null,
+      setChoices((current) => ({ ...current, strategy, modelId: null, poseId: null })),
     formError: create.error ? t("form.error", { message: create.error.message }) : null,
     isSubmitting: create.isPending,
     onSubmit: submit,

@@ -139,8 +139,8 @@ MinIO URL (5 minutes), not a private-image path — never route it through `/api
 - `/model-poses` (sidebar "کاتالوگ مشترک"): `features/model-poses` — the base photo of each model
   in each pose (`GET/POST/DELETE /admin/model-poses`, upload through `/api/upload`; a second
   upload for the same pair replaces the photo). `/generation-test` picks the strategy
-  (`full-generation` | `base-edit`) and, for `base-edit`, shows the pair's base photo or a link
-  here; `/generations` shows each row's strategy. `ImagePicker` lives in `src/components`.
+  (`full-generation` | `base-edit`); with `base-edit` one base-photo picker replaces the model
+  and pose pickers; `/generations` shows each row's strategy. `ImagePicker` lives in `src/components`.
 - **Zip download**: every row of `/catalog-items` and `/generations` (actions column) and both
   test runs have a download button — `catalogItemArchiveHref(id)` / `generationArchiveHref(id)`
   (`GET /admin/…/:id/download`, every image the item used plus `prompt.txt`), a plain

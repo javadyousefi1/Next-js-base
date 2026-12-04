@@ -13,10 +13,8 @@ import {
 import { Spinner } from "@repo/ui/components/spinner";
 import { FlaskConicalIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import Image from "next/image";
 
 import { ImagePicker } from "@/components/image-picker";
-import { Link } from "@/i18n/navigation";
 
 import { useGenerationTestForm } from "../hooks/use-generation-test-form";
 
@@ -56,7 +54,7 @@ export function GenerationTestForm() {
                 label={picker.label}
                 aspect={picker.aspect}
                 isLoading={picker.isLoading}
-                emptyText={t("form.empty")}
+                emptyText={picker.emptyText}
                 options={picker.options}
                 value={picker.value}
                 onChange={picker.onChange}
@@ -64,31 +62,6 @@ export function GenerationTestForm() {
               />
             ))}
           </FieldGroup>
-          {form.base && (
-            <div className="flex items-start gap-3 rounded-lg border p-3 text-sm">
-              {form.base.imageUrl && (
-                <Image
-                  src={form.base.imageUrl}
-                  alt={t("form.baseReady")}
-                  width={80}
-                  height={120}
-                  unoptimized
-                  className="aspect-2/3 w-20 rounded-md border bg-white object-contain"
-                />
-              )}
-              <div className="flex flex-col gap-1">
-                {form.base.hint && <p>{form.base.hint}</p>}
-                {form.base.missing && (
-                  <Link
-                    href={form.base.addHref}
-                    className="text-primary underline-offset-4 hover:underline"
-                  >
-                    {t("form.addBase")}
-                  </Link>
-                )}
-              </div>
-            </div>
-          )}
           {form.formError && (
             <p role="alert" className="text-sm text-destructive">
               {form.formError}
