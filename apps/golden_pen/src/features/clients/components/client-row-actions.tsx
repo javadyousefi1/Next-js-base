@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import { Spinner } from "@repo/ui/components/spinner";
-import { MoreHorizontalIcon, PencilIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import { EllipsisIcon, PencilIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import type { useClientActions } from "../hooks/use-client-actions";
@@ -31,14 +31,14 @@ export function ClientRowActions({ client, actions, onOpen }: ClientRowActionsPr
         <DropdownMenuTrigger
           render={
             <Button
-              size="icon-sm"
-              variant="outline"
+              size="icon"
+              variant="ghost"
               disabled={isPending}
               aria-label={t("actions.menu", { name: client.displayName })}
             />
           }
         >
-          {isPending ? <Spinner /> : <MoreHorizontalIcon />}
+          {isPending ? <Spinner /> : <EllipsisIcon />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => onOpen(client.id)}>

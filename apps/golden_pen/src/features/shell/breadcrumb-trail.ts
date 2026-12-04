@@ -1,4 +1,4 @@
-import { BREADCRUMBS, type BreadcrumbLabelKey } from "@/config/breadcrumbs";
+import { BREADCRUMB_SECTIONS, BREADCRUMBS, type BreadcrumbLabelKey } from "@/config/breadcrumbs";
 
 export type Crumb = { href: string; labelKey: BreadcrumbLabelKey };
 
@@ -38,4 +38,18 @@ export function breadcrumbTrail(pathname: string, labels = BREADCRUMBS): Crumb[]
     if (labelKey) trail.push({ href, labelKey });
   }
   return trail.at(-1)?.href === paths.at(-1) ? trail : [];
+}
+
+/** A crumb that only names a section: it has no page to link to. */
+export type SectionCrumb = { href: null; labelKey: BreadcrumbLabelKey };
+
+/** The trail with a section crumb in front of the crumb that starts a section (`BREADCRUMB_SECTIONS`). */
+export function withSections(
+  trail: Crumb[],
+  sections: Readonly<Record<string, BreadcrumbLabelKey>> = BREADCRUMB_SECTIONS,
+): (Crumb | SectionCrumb)[] {
+  return trail.flatMap((crumb): (Crumb | SectionCrumb)[] => {
+    const section = sections[crumb.href];
+    return section ? [{ href: null, labelKey: section }, crumb] : [crumb];
+  });
 }

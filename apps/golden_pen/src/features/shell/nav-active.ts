@@ -1,4 +1,4 @@
-import type { NavGroup, NavLink, NavParent } from "@/config/navigation";
+import type { NavChild, NavGroup, NavLink, NavParent } from "@/config/navigation";
 import { ROUTES } from "@/config/routes";
 
 /** The dashboard is active only on itself, other pages on their subpages too. */
@@ -8,10 +8,11 @@ export function isActive(pathname: string, href: string) {
 }
 
 export type ActiveNavLink = NavLink & { isActive: boolean };
+export type ActiveNavChild = NavChild & { isActive: boolean };
 export type ActiveNavParent = Omit<NavParent, "children"> & {
   /** Any child is active. */
   isActive: boolean;
-  children: ActiveNavLink[];
+  children: ActiveNavChild[];
 };
 export type ActiveNavItem = ActiveNavLink | ActiveNavParent;
 export type ActiveNavGroup = Omit<NavGroup, "items"> & { items: ActiveNavItem[] };

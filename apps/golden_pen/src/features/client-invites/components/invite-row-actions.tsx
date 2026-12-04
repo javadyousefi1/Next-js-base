@@ -12,7 +12,7 @@ import { Spinner } from "@repo/ui/components/spinner";
 import {
   BanIcon,
   CopyIcon,
-  MoreHorizontalIcon,
+  EllipsisIcon,
   RefreshCwIcon,
   Trash2Icon,
   Undo2Icon,
@@ -49,14 +49,14 @@ export function InviteRowActions({ link, actions }: InviteRowActionsProps) {
         <DropdownMenuTrigger
           render={
             <Button
-              size="icon-sm"
-              variant="outline"
+              size="icon"
+              variant="ghost"
               disabled={isPending}
               aria-label={t("actions.menu")}
             />
           }
         >
-          {isPending ? <Spinner /> : <MoreHorizontalIcon />}
+          {isPending ? <Spinner /> : <EllipsisIcon />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {link.status === "active" && (

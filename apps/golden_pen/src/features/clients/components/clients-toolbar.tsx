@@ -19,6 +19,7 @@ export function ClientsToolbar() {
       controls={controls}
       filters={filters}
       searchPlaceholder={t("searchPlaceholder")}
+      variant="roomy"
     />
   );
 }

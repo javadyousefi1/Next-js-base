@@ -14,25 +14,28 @@ import { cn } from "@repo/ui/lib/utils";
 import { DataTableColumnHeader } from "./data-table-column-header";
 import { DataTableEmpty, type DataTableEmptyTexts } from "./data-table-empty";
 import { DataTableError } from "./data-table-error";
-import { BODY_ROW_CLASS, HEADER_ROW_CLASS, STATE_HEIGHT_CLASS } from "./data-table-layout";
+import { STATE_HEIGHT_CLASS, TABLE_LAYOUT, type DataTableVariant } from "./data-table-layout";
 import { DataTableSkeleton } from "./data-table-skeleton";
+
+type DataTableProps = DataTableEmptyTexts & { variant?: DataTableVariant };
 
 /**
  * Rows of a server-driven table, with its loading / error / empty states and sortable headers.
  * Loaded rows take exactly their own height; loading shows skeleton rows of the same row height,
  * empty / error a fixed-height block (see `data-table-layout.ts`).
  */
-export function DataTable(emptyTexts: DataTableEmptyTexts) {
+export function DataTable({ variant = "default", ...emptyTexts }: DataTableProps) {
   const { table, columns } = useDataTable();
+  const layout = TABLE_LAYOUT[variant];
   const rows = table.state.pageSize;
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className={cn("overflow-hidden border", layout.frame)}>
       <Table>
         <TableHeader>
-          <TableRow className={HEADER_ROW_CLASS}>
+          <TableRow className={layout.headerRow}>
             {columns.map((column) => (
-              <TableHead key={column.id}>
+              <TableHead key={column.id} className={layout.head}>
                 {column.sortable ? (
                   <DataTableColumnHeader
                     title={column.header}
@@ -47,7 +50,7 @@ export function DataTable(emptyTexts: DataTableEmptyTexts) {
           </TableRow>
         </TableHeader>
         {table.isLoading ? (
-          <DataTableSkeleton columns={columns.length} rows={rows} />
+          <DataTableSkeleton columns={columns.length} rows={rows} variant={variant} />
         ) : (
           <TableBody
             aria-busy={table.isFetching}
@@ -71,9 +74,9 @@ export function DataTable(emptyTexts: DataTableEmptyTexts) {
               </TableRow>
             ) : (
               table.rows.map((row) => (
-                <TableRow key={row.id} className={BODY_ROW_CLASS}>
+                <TableRow key={row.id} className={layout.bodyRow}>
                   {columns.map((column) => (
-                    <TableCell key={column.id} className="max-w-xs truncate">
+                    <TableCell key={column.id} className={layout.cell}>
                       {column.cell(row)}
                     </TableCell>
                   ))}

@@ -5,6 +5,7 @@ import { modal } from "@repo/ui/lib/modal";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
+import { DESIGN_DIALOG_CLASS } from "@/components/feedback/dialog-design";
 import { serverMessage } from "@/lib/http/server-message";
 
 import { useManageClientMutation, type ManageClientAction } from "../clients.api";
@@ -56,10 +57,7 @@ export function useClientActions() {
 
   return {
     create: () =>
-      void modal.open(<ClientCreateForm />, {
-        title: t("create.title"),
-        description: t("create.description"),
-      }),
+      void modal.open(<ClientCreateForm />, { size: "lg", className: DESIGN_DIALOG_CLASS }),
     remove,
     restore: (client: Client) => void restore(client),
     pendingId: mutation.isPending ? (mutation.variables?.userId ?? null) : null,

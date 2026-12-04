@@ -5,15 +5,18 @@ import { Button } from "@repo/ui/components/button";
 import { XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import type { DataTableVariant } from "./data-table-layout";
 import { useActiveFilters } from "./use-active-filters";
 
 /** One removable badge per active filter value (and the search); "clear all" from two badges on. */
-export function DataTableActiveFilters() {
+export function DataTableActiveFilters({ variant = "default" }: { variant?: DataTableVariant }) {
   const t = useTranslations("DataTable");
   const { badges, clearAll } = useActiveFilters();
 
-  // The row always takes its height and never wraps (it scrolls sideways): adding the first
-  // badge does not push the table down.
+  // The default row always takes its height and never wraps (it scrolls sideways): adding the
+  // first badge does not push the table down. The roomy one is there only when a badge is.
+  if (variant === "roomy" && badges.length === 0) return null;
+
   return (
     <div className="flex h-7 items-center gap-2 overflow-x-auto">
       {badges.map((badge) => (

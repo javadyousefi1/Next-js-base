@@ -83,26 +83,34 @@ only; an item without `roles` is for everyone, and while the session loads only 
 
 ## Clients (lawyer)
 
-`/clients` (sidebar group «موکلین» → «موکلین», role `lawyer`): `features/clients`, `clients.api.ts` is the only
-file that knows the API. List `GET /users` (`search` toolbar, `type` 1/2, `fromDate` from the `period` preset 7/30/90 days,
+`/clients` (sidebar section «پرونده و موکل» → «موکلین» → «لیست موکلین», role `lawyer`; the active sub-item shows a count badge, `use-nav-count.ts`):
+`features/clients`, `clients.api.ts` is the only file that knows the API. Design v2 (roomy table: `variant="roomy"` of the
+data-table components). List `GET /users` (`search` toolbar, `type` 1/2, `fromDate` from the `period` preset 7/30/90 days,
 `isClientDeleted` from `view=removed`, 1-based `pageIndex`; no sorting); four summary cards from `GET /users/summary`
-(they follow search/period/view, not the type; the two type cards toggle the `type` filter). Row name or menu → details
-sheet: `GET /users/me?userId=&includeIdentity=true` (own key) + edit `PUT /users` `{type: 3, userId, profile}`.
-«موکل جدید»: `POST /users` (id as a JSON string); `Users.InvitationRequired` (409) shows «این شماره حساب دارد» and a
-button that swaps the modal for the invite dialog prefilled with the name and phone (`invite-defaults.ts`). Remove
-(confirm) / restore: `PUT /users/{id}/manage` `{rqType: 1 | 2}`. National id 10 digits (individual), 11 (legal entity).
+(they count the search and the removed view, not type or period): each card is a filter and the matching one is
+highlighted («کل موکلین» clears type and period, «جدید این ماه» = `period=30`, the type cards toggle `type`). Header:
+outline link «لینک‌های دعوت» + «موکل جدید». Footer «نمایش ۱ تا ۶ از ۶ موکل». Row name or menu → 440px details sheet
+(right edge): `GET /users/me?userId=&includeIdentity=true` (own key) + edit `PUT /users` `{type: 3, userId, profile}`;
+«پرونده جدید» / «ثبت جلسه» have no API yet: shown disabled with «به‌زودی»; «نحوه آشنایی» is a select of four texts.
+«موکل جدید» (segmented type, address behind «افزودن آدرس»): `POST /users` (id as a JSON string);
+`Users.InvitationRequired` (409) shows «این شماره حساب دارد» and a button that swaps the modal for the invite dialog
+prefilled with the name and phone (`invite-defaults.ts`). Remove (confirm) / restore: `PUT /users/{id}/manage`
+`{rqType: 1 | 2}`. National id 10 digits (individual), 11 (legal entity); a phone is 11 digits starting with 0 (landlines too).
 Writes invalidate `clientsKeys.all` (list, summary, detail); the dashboard counts are the old API, so no `dashboardKeys`.
+The mock seeds the design's six clients (dates drawn for `DESIGN_TODAY`; relative filters are shifted by the distance to now).
 
 ## Client invites (lawyer)
 
 `/clients/invites` (second child of «موکلین»): `features/client-invites`, `client-invites.api.ts` is the only file that
-knows `/user-invite-links*` (never sends `lawyerId`). List with status tabs (`?status=active|used|closed`, API status
-1/2/5, counts from `GET /user-invite-links/summary`) and a Filters drawer item `deleted=included` (`includeDeleted`);
-no search, no sorting. The row status is derived by `inviteStatusOf` (deleted, used, revoked, expired, active);
-`inviteActionsFor(status)` (pure, tested) lists the `PUT /user-invite-links/{id}/manage` actions the API allows
-(`rqType` cancel 1, undo 2, renew 3, delete 4, restore 5; delete asks first). The create modal (all fields optional,
-a phone needs a first name and a name needs a phone, `expiresInDays` 1–90, `note` ≤ 2000) ends in a «لینک آماده است» step with a copy button.
-Errors show the server's `detail` (400/409).
+knows `/user-invite-links*` (never sends `lawyerId`). A dismissible «دعوت موکل در سه قدم» card (`localStorage`), then the
+toolbar: search (`q` → API `SearchKey`: note or client name) and a Filters drawer with `status` (active 1, used 2, closed 5 =
+expired or revoked) and `deleted=included` (`includeDeleted`); no tabs, no sorting. Footer «۴ لینک · ۲ فعال» from
+`GET /user-invite-links/summary` (page buttons only when there is more than one page). The link cell shows `…/join/<token>`
+(`shortInviteLink`) with a copy icon on active links. The row status is derived by `inviteStatusOf` (deleted, used, revoked,
+expired, active); `inviteActionsFor(status)` (pure, tested) lists the `PUT /user-invite-links/{id}/manage` actions the API
+allows (`rqType` cancel 1, undo 2, renew 3, delete 4, restore 5; delete asks first). The create modal is a 1/3/7/30 day
+segmented control + a note (the invitee fields appear only when prefilled by «موکل جدید»), ending in a «لینک آماده است»
+step with a copy button. Errors show the server's `detail` (400/409).
 
 ## Identity requests
 
@@ -171,3 +179,13 @@ server. Production `NEXT_PUBLIC_*` values (baked in at build time) go in `.env.p
   the toolbar (`*-toolbar.tsx`, URL state only) sits outside the data's Suspense; badges row and pagination bar have fixed heights.
 - Profile (`?tab=info|identity|documents`): side card + tabs; `profile-skeleton.tsx` heights are measured, keep them in sync.
 - CSP `img-src` allows any http(s) image (avatars come from object storage on another host); tighten once the storage origin is fixed.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

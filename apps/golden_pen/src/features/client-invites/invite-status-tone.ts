@@ -1,10 +1,10 @@
 import type { InviteStatus } from "./schemas/invite.schema";
 
-/** Badge colours per invite status, light and dark (the same tones as the identity statuses). */
-export const INVITE_STATUS_TONES: Record<InviteStatus, string> = {
-  active: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  used: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
-  expired: "bg-muted text-muted-foreground",
-  revoked: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  deleted: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
+/** The dot in front of a status label (Tailwind palette: the theme has no green / blue / amber tokens). */
+export const INVITE_STATUS_DOTS: Record<InviteStatus, string> = {
+  active: "bg-emerald-400",
+  used: "bg-blue-400",
+  expired: "bg-neutral-500",
+  revoked: "bg-destructive",
+  deleted: "bg-orange-400",
 };

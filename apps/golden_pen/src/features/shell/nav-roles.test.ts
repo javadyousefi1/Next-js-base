@@ -8,7 +8,7 @@ import { ROUTES } from "@/config/routes";
 import { filterNavByRoles } from "./nav-roles";
 
 const labels = (roles: string[]) =>
-  filterNavByRoles(NAV_GROUPS, roles)[0]?.items.map((item) => item.labelKey);
+  filterNavByRoles(NAV_GROUPS, roles).flatMap((group) => group.items.map((item) => item.labelKey));
 
 describe("filterNavByRoles", () => {
   test("a super-admin sees the user management group, not the clients group", () => {
@@ -38,6 +38,11 @@ describe("filterNavByRoles", () => {
         ],
       },
     ];
-    expect(filterNavByRoles(groups, ["lawyer"])[0]?.items).toEqual([]);
+    expect(filterNavByRoles(groups, ["lawyer"])).toEqual([]);
+  });
+
+  test("a group without visible items is dropped", () => {
+    const groups = filterNavByRoles(NAV_GROUPS, ["super-admin"]);
+    expect(groups.map((group) => group.labelKey)).toEqual(["main", "account"]);
   });
 });

@@ -12,7 +12,7 @@ export function InviteCreateButton() {
   const dialog = useInviteDialog();
 
   return (
-    <Button onClick={() => dialog.open()}>
+    <Button size="lg" className="px-3.5 font-semibold" onClick={() => dialog.open()}>
       <PlusIcon data-icon="inline-start" />
       {t("create")}
     </Button>

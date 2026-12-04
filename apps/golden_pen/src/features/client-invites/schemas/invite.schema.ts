@@ -4,15 +4,14 @@ import { z } from "zod";
 import { phoneNumberSchema, toLatinDigits } from "@/features/auth/schemas/auth.schema";
 
 /**
- * The status tabs above the table (`?status=active`), not a filter of the drawer. `all` is the
- * default (no `status` in the URL); `closed` = expired or revoked and not used (API status 5).
+ * The status filter of the drawer (`?status=active`); no value = every status. `closed` = expired
+ * or revoked and not used (API status 5).
  */
-export const INVITE_TABS = ["all", "active", "used", "closed"] as const;
-export const inviteTabSchema = z.enum(INVITE_TABS);
-export type InviteTab = z.infer<typeof inviteTabSchema>;
-export const DEFAULT_INVITE_TAB: InviteTab = "all";
+export const INVITE_STATUS_FILTERS = ["active", "used", "closed"] as const;
+export const inviteStatusFilterSchema = z.enum(INVITE_STATUS_FILTERS);
+export type InviteStatusFilter = z.infer<typeof inviteStatusFilterSchema>;
 
-/** The Filters drawer's only filter: also list the deleted links (`includeDeleted=true`). */
+/** The drawer's second filter: also list the deleted links (`includeDeleted=true`). */
 export const INVITE_DELETED_FILTERS = ["included"] as const;
 
 /** What a row shows: deleted wins, then used, revoked, expired, else active (see `inviteStatusOf`). */
@@ -54,7 +53,8 @@ export type InviteSummary = {
 export const inviteListParamsSchema = z.object({
   page: z.number().int().min(1).catch(1),
   pageSize: z.number().int().min(1).max(100).catch(PAGE_SIZES[0]),
-  status: inviteTabSchema.catch(DEFAULT_INVITE_TAB),
+  q: z.string().trim().catch(""),
+  status: inviteStatusFilterSchema.nullable().catch(null),
   deleted: z.enum(INVITE_DELETED_FILTERS).nullable().catch(null),
 });
 export type InviteListParams = z.output<typeof inviteListParamsSchema>;
@@ -63,6 +63,8 @@ export type InviteListParams = z.output<typeof inviteListParamsSchema>;
 export const EXPIRES_MIN = 1;
 export const EXPIRES_MAX = 90;
 export const EXPIRES_DEFAULT = 7;
+/** The validity choices of the create dialog, in days. */
+export const INVITE_DURATIONS = [1, 3, 7, 30] as const;
 export const NOTE_MAX = 2000;
 
 const phoneOrEmpty = z

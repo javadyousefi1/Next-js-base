@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { breadcrumbTrail } from "./breadcrumb-trail";
+import { breadcrumbTrail, withSections } from "./breadcrumb-trail";
 
 const labels = {
   "/": "dashboard",
@@ -42,5 +42,23 @@ describe("breadcrumbTrail", () => {
   test("an exact entry beats a pattern", () => {
     const trail = breadcrumbTrail("/settings/new", { ...labels, "/settings/new": "account" });
     expect(trail.at(-1)).toEqual({ href: "/settings/new", labelKey: "account" });
+  });
+});
+
+describe("withSections", () => {
+  test("a section crumb goes in front of the crumb that starts it", () => {
+    const trail = [
+      { href: "/clients", labelKey: "clients" },
+      { href: "/clients/invites", labelKey: "clientInvites" },
+    ] as const;
+    expect(withSections([...trail], { "/clients": "clientsSection" })).toEqual([
+      { href: null, labelKey: "clientsSection" },
+      ...trail,
+    ]);
+  });
+
+  test("other trails stay as they are", () => {
+    const trail = breadcrumbTrail("/settings");
+    expect(withSections(trail)).toEqual(trail);
   });
 });

@@ -23,6 +23,8 @@ export function ClientsTable() {
       columns={useClientsColumns({ actions, onOpen: sheet.open })}
       filters={useClientsFilters()}
       searchPlaceholder={t("searchPlaceholder")}
+      variant="roomy"
+      totalText={(range) => t("range", range)}
       emptyTitle={t("empty")}
       emptyAction={<ClientCreateButton />}
     >

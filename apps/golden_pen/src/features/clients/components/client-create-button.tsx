@@ -12,7 +12,7 @@ export function ClientCreateButton() {
   const actions = useClientActions();
 
   return (
-    <Button onClick={actions.create}>
+    <Button size="lg" className="px-3.5 font-semibold" onClick={actions.create}>
       <PlusIcon data-icon="inline-start" />
       {t("create.button")}
     </Button>

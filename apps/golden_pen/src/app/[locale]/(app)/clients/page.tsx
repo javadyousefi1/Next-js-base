@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ROUTES } from "@/config/routes";
 import { CLIENTS_COLUMN_KEYS } from "@/features/clients/clients-column-keys";
 import { ClientCreateButton } from "@/features/clients/components/client-create-button";
+import { ClientInvitesLink } from "@/features/clients/components/client-invites-link";
 import { ClientsSummary } from "@/features/clients/components/clients-summary";
 import { ClientsSummaryPlaceholder } from "@/features/clients/components/clients-summary-placeholder";
 import { ClientsTable } from "@/features/clients/components/clients-table";
@@ -29,18 +30,26 @@ export default async function ClientsPage() {
       <PageHeader
         title={t("title")}
         description={t("description")}
-        actions={<ClientCreateButton />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ClientInvitesLink />
+            <ClientCreateButton />
+          </div>
+        }
       />
-      <div className="flex flex-col gap-4">
-        <Suspense fallback={<ClientsSummaryPlaceholder />}>
-          <ClientsSummary />
-        </Suspense>
-        <Suspense fallback={<DataTableToolbarPlaceholder />}>
+      <Suspense fallback={<ClientsSummaryPlaceholder />}>
+        <ClientsSummary />
+      </Suspense>
+      <div className="flex flex-col gap-3">
+        <Suspense fallback={<DataTableToolbarPlaceholder variant="roomy" />}>
           <ClientsToolbar />
         </Suspense>
         <Suspense
           fallback={
-            <DataTablePlaceholder headers={CLIENTS_COLUMN_KEYS.map((key) => t(`columns.${key}`))} />
+            <DataTablePlaceholder
+              variant="roomy"
+              headers={CLIENTS_COLUMN_KEYS.map((key) => t(`columns.${key}`))}
+            />
           }
         >
           <ClientsTable />

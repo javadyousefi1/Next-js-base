@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useModalClose } from "@repo/ui/hooks/use-modal-close";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { serverMessage } from "@/lib/http/server-message";
 
@@ -55,6 +55,9 @@ export function useInviteForm(defaults: InviteDefaults) {
     defaultValues: emptyForm(defaults),
   });
   const mutation = useCreateInviteMutation();
+  const days = Number(useWatch({ control: form.control, name: "expiresInDays" }));
+  // A named link (from «موکل جدید», whose phone already has an account) shows the invitee fields; the plain dialog has none.
+  const [showInvitee] = useState(Boolean(defaults.phoneNumber));
 
   const submit = form.handleSubmit((values) => mutation.mutate(values, { onSuccess: setCreated }));
   const fieldError = (name: keyof InviteFormInput) => {
@@ -65,11 +68,14 @@ export function useInviteForm(defaults: InviteDefaults) {
 
   return {
     created,
+    days,
+    pickDays: (value: number) =>
+      form.setValue("expiresInDays", String(value), { shouldDirty: true }),
+    showInvitee,
     register: form.register,
     errors: {
       firstName: fieldError("firstName"),
       phoneNumber: fieldError("phoneNumber"),
-      expiresInDays: fieldError("expiresInDays"),
       note: fieldError("note"),
     },
     // 400/409: the server's reason (e.g. the phone already has an account).

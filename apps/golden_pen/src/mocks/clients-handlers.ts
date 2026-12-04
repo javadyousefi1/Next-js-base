@@ -11,6 +11,7 @@ import { CLIENTS_ENDPOINT, CLIENTS_SUMMARY_ENDPOINT } from "@/features/clients/c
 import {
   clientListItem,
   DEFAULT_INVITE_DAYS,
+  DESIGN_TODAY,
   findClient,
   inviteUrlOf,
   isPhoneTaken,
@@ -29,6 +30,7 @@ import { callerOf, problem, RESPONSE_DELAY_MS, url } from "./mock-helpers";
 
 const DAY_MS = 86_400_000;
 const PROFILE_PHONE = /^09\d{9}$/;
+const CLIENT_PHONE = /^0\d{10}$/;
 
 /** The lawyer behind the request, or the error response (401 no / bad token, 403 not a lawyer). */
 function lawyerOrError(request: Request) {
@@ -49,6 +51,8 @@ function filterClients(lawyerId: string, query: URLSearchParams) {
   const type = query.get("type");
   const fromDate = query.get("fromDate");
   const deleted = query.get("isClientDeleted") === "true";
+  // The seeded dates are drawn for `DESIGN_TODAY`: a relative `fromDate` ("last 30 days") moves back by the same distance.
+  const from = fromDate ? Date.parse(fromDate) - (Date.now() - DESIGN_TODAY) : null;
 
   return ownClients(lawyerId).filter(
     (client) =>
@@ -58,7 +62,7 @@ function filterClients(lawyerId: string, query: URLSearchParams) {
           (value) => value?.includes(search),
         )) &&
       (!type || client.type === Number(type)) &&
-      (!fromDate || Date.parse(client.createdAt) >= Date.parse(fromDate)),
+      (from === null || Date.parse(client.createdAt) >= from),
   );
 }
 
@@ -84,8 +88,8 @@ function profileError(profile: ProfileBody | undefined) {
   if (!profile.displayName?.trim() || !profile.nationalId || !profile.phoneNumber) {
     return problem(400, "نام، کد ملی و شماره تماس الزامی است.", "Users.Invalid");
   }
-  if (!PROFILE_PHONE.test(profile.phoneNumber)) {
-    return problem(400, "شماره موبایل معتبر نیست.", "Users.Invalid");
+  if (!CLIENT_PHONE.test(profile.phoneNumber)) {
+    return problem(400, "شماره تماس معتبر نیست.", "Users.Invalid");
   }
   return null;
 }
@@ -197,7 +201,7 @@ export const clientsHandlers = [
     if (!lawyer) return error;
 
     const matches = filterClients(lawyer.id, new URL(request.url).searchParams);
-    const since = Date.now() - 30 * DAY_MS;
+    const since = DESIGN_TODAY - 30 * DAY_MS;
     return HttpResponse.json({
       total: matches.length,
       new30Days: matches.filter((client) => Date.parse(client.createdAt) >= since).length,
@@ -303,11 +307,14 @@ export const clientsHandlers = [
     const status = query.get("status");
     const isUsed = query.get("isUsed");
     const includeDeleted = query.get("includeDeleted") === "true";
+    const searchKey = query.get("SearchKey")?.trim();
 
     const matches = ownInvites(lawyer.id).filter((invite) => {
       const current = statusOf(invite);
       return (
         (includeDeleted || !invite.isDeleted) &&
+        (!searchKey ||
+          [invite.note, invite.usedByName].some((value) => value?.includes(searchKey))) &&
         (!status || INVITE_STATUS_FILTERS[Number(status)]?.(current)) &&
         (isUsed === null || (invite.usedAt !== null) === (isUsed === "true"))
       );

@@ -9,7 +9,7 @@ export function ClientsSummaryPlaceholder() {
       {Array.from({ length: 4 }, (_, index) => (
         <div key={index} className={SUMMARY_CARD}>
           <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-7 w-14" />
+          <Skeleton className="h-9 w-14" />
           <Skeleton className="h-4 w-32" />
         </div>
       ))}

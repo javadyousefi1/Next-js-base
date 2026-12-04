@@ -19,6 +19,7 @@ import { Link } from "@/i18n/navigation";
 
 import { useNavSubmenu } from "../hooks/use-nav-submenu";
 import type { ActiveNavParent } from "../nav-active";
+import { NavCount } from "./nav-count";
 
 /** A collapsible sidebar item with its links; open while one of them is the current page. */
 export function NavSubmenu({ item }: { item: ActiveNavParent }) {
@@ -49,8 +50,9 @@ export function NavSubmenu({ item }: { item: ActiveNavParent }) {
           {item.children.map((child) => (
             <SidebarMenuSubItem key={child.href}>
               <SidebarMenuSubButton isActive={child.isActive} render={<Link href={child.href} />}>
-                <child.icon />
+                {child.icon && <child.icon />}
                 <span>{t(child.labelKey)}</span>
+                {child.isActive && <NavCount href={child.href} />}
               </SidebarMenuSubButton>
             </SidebarMenuSubItem>
           ))}

@@ -4,7 +4,6 @@
  */
 export const CLIENT_INVITES_COLUMN_KEYS = [
   "link",
-  "invitee",
   "note",
   "createdAt",
   "validity",

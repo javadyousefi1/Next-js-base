@@ -1,7 +1,7 @@
 import { PAGE_SIZES } from "@repo/table/search-params";
 import { z } from "zod";
 
-import { phoneNumberSchema, toLatinDigits } from "@/features/auth/schemas/auth.schema";
+import { toLatinDigits } from "@/features/auth/schemas/auth.schema";
 
 /** Client types as URL / form strings: 1 individual (حقیقی), 2 legal entity (حقوقی). */
 export const CLIENT_TYPES = ["1", "2"] as const;
@@ -75,6 +75,12 @@ const optionalText = (max: number) =>
 
 const digits = (value: string) => toLatinDigits(value.trim());
 
+/** A client's phone: 11 digits starting with 0 — a mobile or a landline (the office's clients have both). */
+const clientPhoneSchema = z
+  .string()
+  .transform(digits)
+  .pipe(z.string().regex(/^0\d{10}$/, { error: "phoneInvalid" }));
+
 /**
  * The create / edit form, as typed. Messages are keys of `Clients.validation`. The id is 10 digits
  * for an individual and 11 for a legal entity (the same field, the backend only needs a string).
@@ -84,7 +90,7 @@ export const clientFormSchema = z
     type: clientTypeSchema,
     displayName: z.string().trim().min(2, { error: "nameRequired" }),
     nationalId: z.string().transform(digits),
-    phoneNumber: phoneNumberSchema,
+    phoneNumber: clientPhoneSchema,
     email: z
       .string()
       .trim()

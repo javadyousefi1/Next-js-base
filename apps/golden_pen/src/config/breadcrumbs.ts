@@ -24,3 +24,11 @@ export const BREADCRUMBS: Readonly<Record<string, BreadcrumbLabelKey>> = {
   [ROUTES.settings]: "settings",
   [ROUTES.profile]: "profile",
 };
+
+/**
+ * A section label shown (not clickable) before the first crumb at or under a path:
+ * `/clients/invites` → «پرونده و موکل › موکلین › لینک‌های دعوت».
+ */
+export const BREADCRUMB_SECTIONS: Readonly<Record<string, BreadcrumbLabelKey>> = {
+  [ROUTES.clients]: "clientsSection",
+};

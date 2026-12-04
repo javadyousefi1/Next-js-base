@@ -33,8 +33,8 @@ const PAGES = [
   { name: "profile", path: "/profile", ready: "avatar" },
   { name: "profile identity tab", path: "/profile?tab=identity", ready: "avatar" },
   { name: "lawyer dashboard", path: "/dashboard", ready: "greeting", lawyer: true },
-  { name: "clients", path: "/clients", ready: "pagination", lawyer: true },
-  { name: "client invites", path: "/clients/invites", ready: "pagination", lawyer: true },
+  { name: "clients", path: "/clients", ready: "clientsFooter", lawyer: true },
+  { name: "client invites", path: "/clients/invites", ready: "invitesFooter", lawyer: true },
 ] as const;
 
 // The API is mocked (MSW), so the numbers are deterministic enough for a threshold.
@@ -50,6 +50,8 @@ test.describe("layout shift", () => {
       const marker = {
         greeting: page.getByTestId("greeting"),
         pagination: page.getByText(/نتیجه$/).first(),
+        clientsFooter: page.getByText(/^نمایش .* موکل$/),
+        invitesFooter: page.getByText(/ لینک · .* فعال$/),
         avatar: page.getByTestId("profile-avatar"),
       }[ready];
       await expect(marker).toBeVisible();

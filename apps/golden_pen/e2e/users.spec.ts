@@ -85,6 +85,6 @@ test.describe("users table (URL state + React Query)", () => {
   test("paginates on the server", async ({ page }) => {
     await page.getByRole("button", { name: "صفحه بعد" }).click();
     await expect(page).toHaveURL(/page=2/);
-    await expect(page.getByText("صفحه 2 از 3")).toBeVisible();
+    await expect(page.getByText("صفحه ۲ از ۳")).toBeVisible();
   });
 });

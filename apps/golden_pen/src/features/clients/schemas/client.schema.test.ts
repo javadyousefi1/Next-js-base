@@ -41,6 +41,9 @@ describe("clientFormSchema", () => {
   test("checks the name, the phone and the email", () => {
     expect(issues({ displayName: " " })).toEqual(["nameRequired"]);
     expect(issues({ phoneNumber: "123" })).toEqual(["phoneInvalid"]);
+    expect(issues({ phoneNumber: "9123456789" })).toEqual(["phoneInvalid"]);
+    // A landline is a valid client phone too.
+    expect(issues({ phoneNumber: "۰۲۱۸۸۷۶۵۴۳۲" })).toEqual([]);
     expect(issues({ email: "nope" })).toEqual(["emailInvalid"]);
     expect(issues({ email: "a@b.com" })).toEqual([]);
   });

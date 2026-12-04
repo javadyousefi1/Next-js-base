@@ -49,7 +49,7 @@ describe("markActive", () => {
 });
 
 const clientItems = (pathname: string) => {
-  const item = markActive(NAV_GROUPS, pathname)[0]?.items.find(
+  const item = markActive(NAV_GROUPS, pathname)[1]?.items.find(
     (candidate) => "children" in candidate && candidate.labelKey === "clientsGroup",
   );
   return item && "children" in item ? item.children.map((child) => child.isActive) : [];

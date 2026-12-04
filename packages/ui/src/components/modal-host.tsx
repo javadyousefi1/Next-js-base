@@ -236,14 +236,14 @@ function CustomModal({
   entry: Extract<ModalEntry, { kind: "custom" }>;
   labels: ModalHostLabels;
 }) {
-  const { title, description, size = "default", dismissible = true } = entry.options;
+  const { title, description, size = "default", dismissible = true, className } = entry.options;
 
   return (
     <Dialog open={entry.open} {...closeHandlers(entry.id)}>
       <DialogContent
         showCloseButton={dismissible}
         closeLabel={labels.close}
-        className={cn(SIZES[size])}
+        className={cn(SIZES[size], className)}
       >
         {(title || description) && (
           <DialogHeader>

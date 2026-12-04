@@ -1,11 +1,13 @@
 "use client";
 
 import type { DataTableColumn } from "@repo/table/types";
+import { cn } from "@repo/ui/lib/utils";
 import { useTranslations } from "next-intl";
 
 import { formatJalaliDate } from "@/lib/format-date";
 
 import type { useInviteActions } from "../hooks/use-invite-actions";
+import { shortInviteLink } from "../invite-link";
 import { daysLeft } from "../invite-status";
 import type { InviteLink } from "../schemas/invite.schema";
 import { CopyLinkButton } from "./copy-link-button";
@@ -23,44 +25,52 @@ export function useInvitesColumns({ actions }: ColumnsOptions): DataTableColumn<
       id: "link",
       header: t("columns.link"),
       cell: (link) => (
-        <div className="flex items-center gap-1">
-          <span dir="ltr" className="max-w-40 truncate text-muted-foreground">
-            {link.inviteUrl}
-          </span>
-          <CopyLinkButton url={link.inviteUrl} />
+        <div
+          className={cn(
+            "inline-flex items-center gap-1.5",
+            link.status !== "active" && "opacity-55",
+          )}
+        >
+          <code
+            dir="ltr"
+            className="rounded-md border border-foreground/8 bg-card px-1.5 py-0.5 font-mono text-[13px] text-foreground/85"
+          >
+            {shortInviteLink(link.inviteUrl)}
+          </code>
+          {link.status === "active" && <CopyLinkButton url={link.inviteUrl} />}
         </div>
       ),
     },
     {
-      id: "invitee",
-      header: t("columns.invitee"),
-      cell: (link) =>
-        link.firstName || link.phoneNumber ? (
-          <div className="flex flex-col leading-tight">
-            <span className="font-medium">{`${link.firstName} ${link.lastName}`.trim()}</span>
-            <span dir="ltr" className="text-xs text-muted-foreground tabular-nums">
-              {link.phoneNumber}
-            </span>
-          </div>
-        ) : (
-          <span className="text-muted-foreground">{t("generic")}</span>
-        ),
-    },
-    {
       id: "note",
       header: t("columns.note"),
-      cell: (link) => link.note ?? <span className="text-muted-foreground">{t("noNote")}</span>,
+      cell: (link) =>
+        link.note ? (
+          <span className="text-foreground/85">{link.note}</span>
+        ) : (
+          <span className="text-muted-foreground/85">{t("noNote")}</span>
+        ),
     },
     {
       id: "createdAt",
       header: t("columns.createdAt"),
-      cell: (link) => formatJalaliDate(link.createdAt),
+      cell: (link) => (
+        <span className="text-muted-foreground">{formatJalaliDate(link.createdAt)}</span>
+      ),
     },
     {
       id: "validity",
       header: t("columns.validity"),
-      cell: (link) =>
-        link.status === "active" ? t("daysLeft", { days: daysLeft(link.expiresAt) }) : "—",
+      cell: (link) => {
+        const days = daysLeft(link.expiresAt);
+        return link.status === "active" ? (
+          <span className={cn(days <= 1 ? "text-amber-400" : "text-foreground/85")}>
+            {t("daysLeft", { days })}
+          </span>
+        ) : (
+          <span className="text-foreground/85">—</span>
+        );
+      },
     },
     {
       id: "status",
@@ -70,7 +80,7 @@ export function useInvitesColumns({ actions }: ColumnsOptions): DataTableColumn<
     {
       id: "usedBy",
       header: t("columns.usedBy"),
-      cell: (link) => link.usedByName ?? "—",
+      cell: (link) => <span className="text-foreground/85">{link.usedByName ?? "—"}</span>,
     },
     {
       id: "actions",

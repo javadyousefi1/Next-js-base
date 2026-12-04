@@ -1,12 +1,13 @@
 "use client";
 
 import { Button } from "@repo/ui/components/button";
-import { DialogFooter } from "@repo/ui/components/dialog";
 import { Spinner } from "@repo/ui/components/spinner";
 import { useTranslations } from "next-intl";
 
+import { DialogHeading } from "@/components/feedback/dialog-design";
+
 import { useCreateClientForm } from "../hooks/use-create-client-form";
-import { ClientFormFields } from "./client-form-fields";
+import { ClientCreateFields } from "./client-create-fields";
 
 /** «موکل جدید» inside `modal.open` (opened by `useClientActions`; it closes itself). */
 export function ClientCreateForm() {
@@ -15,10 +16,11 @@ export function ClientCreateForm() {
   const form = useCreateClientForm();
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className="flex flex-col gap-4">
-      {/* The modal does not scroll: on a short screen the fields do (the footer stays in view). */}
+    <form onSubmit={form.onSubmit} noValidate className="flex flex-col gap-5">
+      <DialogHeading title={t("create.title")} description={t("create.description")} />
+      {/* The modal does not scroll: on a short screen the fields do (the buttons stay in view). */}
       <div className="-mx-1 max-h-[60vh] overflow-y-auto px-1">
-        <ClientFormFields fields={form.fields} idPrefix="new-client" />
+        <ClientCreateFields form={form} />
       </div>
       {form.invitationRequired && (
         <div
@@ -36,15 +38,15 @@ export function ClientCreateForm() {
           {form.formError}
         </p>
       )}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={form.cancel}>
+      <div className="flex flex-wrap justify-end gap-2 pt-1">
+        <Button type="button" variant="outline" size="lg" className="px-4" onClick={form.cancel}>
           {tModal("cancel")}
         </Button>
-        <Button type="submit" disabled={form.isSubmitting}>
+        <Button type="submit" size="lg" className="px-4 font-semibold" disabled={form.isSubmitting}>
           {form.isSubmitting && <Spinner data-icon="inline-start" />}
           {t("create.submit")}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }

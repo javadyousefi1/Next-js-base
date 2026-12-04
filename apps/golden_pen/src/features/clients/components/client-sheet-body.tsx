@@ -20,13 +20,19 @@ export function ClientSheetBody({ clientId, actions, onClose }: ClientSheetBodyP
 
   if (body.isLoading) {
     return (
-      <div className="flex flex-col gap-3 px-4" aria-busy>
+      <div className="flex flex-col gap-3 px-6 py-5" aria-busy>
         <Skeleton className="h-14 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
     );
   }
-  if (body.isError) return <QueryError onRetry={body.retry} />;
+  if (body.isError) {
+    return (
+      <div className="px-6 py-5">
+        <QueryError onRetry={body.retry} />
+      </div>
+    );
+  }
   if (!body.client) return null;
 
   return (

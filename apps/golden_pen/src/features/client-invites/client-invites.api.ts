@@ -10,8 +10,8 @@ import type {
   InviteFormValues,
   InviteLinksList,
   InviteListParams,
+  InviteStatusFilter,
   InviteSummary,
-  InviteTab,
 } from "./schemas/invite.schema";
 
 /**
@@ -27,8 +27,7 @@ export const INVITES_SUMMARY_ENDPOINT = "/user-invite-links/summary";
 export const inviteManageEndpoint = (id: string) => `/user-invite-links/${id}/manage`;
 
 /** `status` query values: 1 Active, 2 Used, 3 Expired, 4 Revoked, 5 Expired or revoked and not used. */
-const TAB_STATUS: Record<InviteTab, number | undefined> = {
-  all: undefined,
+const STATUS_FILTER: Record<InviteStatusFilter, number> = {
   active: 1,
   used: 2,
   closed: 5,
@@ -48,7 +47,8 @@ export function toBackendListQuery(params: InviteListParams) {
   return {
     pageIndex: params.page,
     pageSize: params.pageSize,
-    status: TAB_STATUS[params.status],
+    SearchKey: params.q || undefined,
+    status: params.status ? STATUS_FILTER[params.status] : undefined,
     includeDeleted: params.deleted === "included" ? true : undefined,
   };
 }
@@ -138,7 +138,7 @@ export const useInviteLinksListQuery = (params: InviteListParams) =>
     staleTime: 30_000,
   });
 
-/** The counts of the status tabs. */
+/** The counts of the footer and the sidebar badge. */
 export const useInviteSummaryQuery = ({ enabled = true }: { enabled?: boolean } = {}) =>
   useApiQuery({
     key: clientInvitesKeys.summary(),

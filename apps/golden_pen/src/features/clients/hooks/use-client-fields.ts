@@ -10,7 +10,7 @@ import {
   type ClientFormValues,
 } from "../schemas/client.schema";
 
-/** zod messages of `clientFormSchema` (and `phoneNumberSchema`) are keys of `Clients.validation`. */
+/** zod messages of `clientFormSchema` are keys of `Clients.validation`. */
 const VALIDATION_KEYS = [
   "nameRequired",
   "phoneInvalid",
@@ -33,7 +33,9 @@ export function useClientFields(defaultValues: ClientFormInput) {
     resolver: zodResolver(clientFormSchema),
     defaultValues,
   });
-  const isIndividual = useWatch({ control: form.control, name: "type" }) === "1";
+  const type = useWatch({ control: form.control, name: "type" });
+  const referralSource = useWatch({ control: form.control, name: "referralSource" });
+  const isIndividual = type === "1";
 
   const fieldError = (name: keyof ClientFormInput) => {
     const message = form.formState.errors[name]?.message;
@@ -41,9 +43,20 @@ export function useClientFields(defaultValues: ClientFormInput) {
     return key ? t(`validation.${key}`) : undefined;
   };
 
+  /** A select's choice into the form (`register` can't drive it). */
+  const choose = (name: "type" | "referralSource", value: string | null) =>
+    form.setValue(name, value ?? "", {
+      shouldDirty: true,
+      shouldValidate: form.formState.isSubmitted,
+    });
+
   return {
     form,
     register: form.register,
+    type,
+    referralSource: referralSource ?? "",
+    chooseType: (value: string | null) => choose("type", value),
+    chooseReferralSource: (value: string | null) => choose("referralSource", value),
     labels: {
       name: isIndividual ? t("form.personName") : t("form.companyName"),
       namePlaceholder: isIndividual

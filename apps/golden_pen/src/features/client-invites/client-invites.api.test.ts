@@ -8,19 +8,27 @@ import {
 } from "./client-invites.api";
 
 const query = (status: "active" | "used" | "closed") =>
-  toBackendListQuery({ page: 1, pageSize: 10, status, deleted: "included" });
+  toBackendListQuery({ page: 1, pageSize: 10, q: "", status, deleted: "included" });
 
 describe("toBackendListQuery", () => {
-  test("pageIndex is 1-based, the all tab and no deleted filter send nothing extra", () => {
-    expect(toBackendListQuery({ page: 2, pageSize: 10, status: "all", deleted: null })).toEqual({
+  test("pageIndex is 1-based; no status, search or deleted filter send nothing extra", () => {
+    expect(
+      toBackendListQuery({ page: 2, pageSize: 10, q: "", status: null, deleted: null }),
+    ).toEqual({
       pageIndex: 2,
       pageSize: 10,
+      SearchKey: undefined,
       status: undefined,
       includeDeleted: undefined,
     });
   });
 
-  test("maps the tabs to the API status and the deleted filter to includeDeleted", () => {
+  test("the search becomes SearchKey", () => {
+    const params = { page: 1, pageSize: 10, q: "احمدی", status: null, deleted: null } as const;
+    expect(toBackendListQuery(params).SearchKey).toBe("احمدی");
+  });
+
+  test("maps the status filter to the API status and the deleted filter to includeDeleted", () => {
     expect(query("active")).toMatchObject({ status: 1, includeDeleted: true });
     expect(query("used").status).toBe(2);
     expect(query("closed").status).toBe(5);

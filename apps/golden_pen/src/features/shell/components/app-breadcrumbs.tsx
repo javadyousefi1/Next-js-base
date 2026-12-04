@@ -26,11 +26,13 @@ export function AppBreadcrumbs() {
     <Breadcrumb aria-label={t("breadcrumb")}>
       <BreadcrumbList>
         {crumbs.map((crumb) => (
-          <Fragment key={crumb.href}>
+          <Fragment key={crumb.href ?? crumb.label}>
             {/* Small screens show the current page only. */}
             <BreadcrumbItem className={cn(!crumb.isCurrent && "hidden md:inline-flex")}>
               {crumb.isCurrent ? (
                 <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+              ) : crumb.href === null ? (
+                <span>{crumb.label}</span>
               ) : (
                 <BreadcrumbLink render={<Link href={crumb.href} />}>{crumb.label}</BreadcrumbLink>
               )}

@@ -67,6 +67,8 @@ export type OpenOptions = {
   size?: "sm" | "default" | "lg" | "xl";
   /** Escape, a click outside and the ✕ close it (resolving `undefined`). Default `true`. */
   dismissible?: boolean;
+  /** Extra classes of the dialog box (e.g. another padding or background). */
+  className?: string;
 };
 
 type EntryState = {

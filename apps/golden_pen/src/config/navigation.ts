@@ -1,6 +1,4 @@
 import {
-  BriefcaseIcon,
-  ContactRoundIcon,
   LayoutDashboardIcon,
   Link2Icon,
   SettingsIcon,
@@ -18,7 +16,9 @@ type NavLabelKey =
   | "inviteLinks"
   | "identityRequests"
   | "userManagement"
+  | "clientsSection"
   | "clientsGroup"
+  | "clientList"
   | "clients"
   | "clientInvites"
   | "settings";
@@ -32,20 +32,23 @@ export type NavLink = {
   roles?: readonly string[];
 };
 
+/** A link inside a collapsible item; the icon is optional (the clients sub-items have none). */
+export type NavChild = Omit<NavLink, "icon"> & { icon?: LucideIcon };
+
 /** A collapsible item that holds links (it has no page of its own). */
 export type NavParent = {
   labelKey: NavLabelKey;
   icon: LucideIcon;
   /** Roles that see it (any of them); omitted = everyone. */
   roles?: readonly string[];
-  children: readonly NavLink[];
+  children: readonly NavChild[];
 };
 
 export type NavItem = NavLink | NavParent;
 
 export type NavGroup = {
   /** Key in the `Nav` messages namespace. */
-  labelKey: "main";
+  labelKey: "main" | "clientsSection" | "account";
   items: readonly NavItem[];
 };
 
@@ -65,16 +68,24 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           { href: ROUTES.identityRequests, labelKey: "identityRequests", icon: ShieldCheckIcon },
         ],
       },
+    ],
+  },
+  {
+    labelKey: "clientsSection",
+    items: [
       {
         labelKey: "clientsGroup",
-        icon: BriefcaseIcon,
+        icon: UsersIcon,
         roles: ["lawyer"],
         children: [
-          { href: ROUTES.clients, labelKey: "clients", icon: ContactRoundIcon },
-          { href: ROUTES.clientInvites, labelKey: "clientInvites", icon: Link2Icon },
+          { href: ROUTES.clients, labelKey: "clientList" },
+          { href: ROUTES.clientInvites, labelKey: "clientInvites" },
         ],
       },
-      { href: ROUTES.settings, labelKey: "settings", icon: SettingsIcon },
     ],
+  },
+  {
+    labelKey: "account",
+    items: [{ href: ROUTES.settings, labelKey: "settings", icon: SettingsIcon }],
   },
 ];

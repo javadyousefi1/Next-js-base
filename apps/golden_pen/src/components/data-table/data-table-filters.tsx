@@ -13,16 +13,18 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@repo/ui/components/sheet";
+import { cn } from "@repo/ui/lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { DataTableFilterField } from "./data-table-filter-field";
+import type { DataTableVariant } from "./data-table-layout";
 
 /**
  * "Filters" button (with the number of active filters) that opens a side drawer with one field
  * per filter. Changes apply at once. The drawer opens on the button's side: right in LTR, left in RTL.
  */
-export function DataTableFilters() {
+export function DataTableFilters({ variant = "default" }: { variant?: DataTableVariant }) {
   const t = useTranslations("DataTable");
   const direction = useDirection();
   const { table, filters } = useDataTable();
@@ -35,7 +37,8 @@ export function DataTableFilters() {
         render={
           <Button
             variant="outline"
-            className="ms-auto"
+            size={variant === "roomy" ? "lg" : "default"}
+            className={cn("ms-auto", variant === "roomy" && "px-3.5")}
             aria-label={t("filtersButton", { count: table.activeFilterCount })}
           />
         }

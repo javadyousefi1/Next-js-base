@@ -2,7 +2,7 @@
 
 import { useModalClose } from "@repo/ui/hooks/use-modal-close";
 import { useTranslations } from "next-intl";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { useInviteDialog } from "@/features/client-invites/hooks/use-invite-dialog";
@@ -34,6 +34,8 @@ export function useCreateClientForm() {
   const close = useModalClose();
   const invite = useInviteDialog();
   const fields = useClientFields(EMPTY_CLIENT);
+  // The address is optional and rarely known at intake: it stays behind «افزودن آدرس».
+  const [showAddress, setShowAddress] = useState(false);
   const mutation = useCreateClientMutation();
   const error = mutation.error;
   const invitationRequired = isInvitationRequired(error);
@@ -49,6 +51,8 @@ export function useCreateClientForm() {
 
   return {
     fields,
+    showAddress,
+    addAddress: () => setShowAddress(true),
     invitationRequired,
     formError: invitationRequired ? null : serverMessage(error, t("errors.generic")),
     isSubmitting: mutation.isPending,

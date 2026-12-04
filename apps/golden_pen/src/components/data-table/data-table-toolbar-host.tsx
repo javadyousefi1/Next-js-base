@@ -3,6 +3,7 @@
 import { DataTableProvider } from "@repo/table/data-table-context";
 import type { DataTableFilter, TableControls } from "@repo/table/types";
 
+import type { DataTableVariant } from "./data-table-layout";
 import { DataTableToolbar } from "./data-table-toolbar";
 
 type DataTableToolbarHostProps = {
@@ -12,6 +13,7 @@ type DataTableToolbarHostProps = {
   searchPlaceholder: string;
   /** `false` for an API without text search. */
   search?: boolean;
+  variant?: DataTableVariant;
 };
 
 /**
@@ -23,6 +25,7 @@ export function DataTableToolbarHost({
   filters,
   searchPlaceholder,
   search,
+  variant,
 }: DataTableToolbarHostProps) {
   const table = {
     ...controls,
@@ -41,7 +44,7 @@ export function DataTableToolbarHost({
       filters={filters}
       searchPlaceholder={searchPlaceholder}
     >
-      <DataTableToolbar search={search} />
+      <DataTableToolbar search={search} variant={variant} />
     </DataTableProvider>
   );
 }
