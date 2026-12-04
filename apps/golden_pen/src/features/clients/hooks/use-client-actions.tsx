@@ -5,7 +5,7 @@ import { modal } from "@repo/ui/lib/modal";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
-import { serverMessage } from "@/features/profile/hooks/server-message";
+import { serverMessage } from "@/lib/http/server-message";
 
 import { useManageClientMutation, type ManageClientAction } from "../clients.api";
 import { ClientCreateForm } from "../components/client-create-form";

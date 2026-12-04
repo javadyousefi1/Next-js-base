@@ -6,6 +6,8 @@ import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { serverMessage } from "@/lib/http/server-message";
+
 import { useUpdateInfoMutation } from "../profile.api";
 import {
   updateInfoFormSchema,
@@ -13,7 +15,6 @@ import {
   type UpdateInfoFormInput,
   type UpdateInfoInput,
 } from "../schemas/profile.schema";
-import { serverMessage } from "./server-message";
 
 /** zod messages in profile.schema.ts (and `phoneNumberSchema`) are keys of `Profile.validation`. */
 const VALIDATION_KEYS = [

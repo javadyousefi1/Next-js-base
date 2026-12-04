@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 
-import { serverMessage } from "@/features/profile/hooks/server-message";
+import { serverMessage } from "@/lib/http/server-message";
 
 import { useCreateInviteMutation } from "../client-invites.api";
 import {

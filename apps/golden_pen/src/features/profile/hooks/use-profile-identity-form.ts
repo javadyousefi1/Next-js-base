@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useCities } from "@/features/base-info/hooks/use-cities";
 import { useProvinces } from "@/features/base-info/hooks/use-provinces";
 import { useIdentityStatusLabel } from "@/features/users/hooks/use-identity-status-label";
+import { serverMessage } from "@/lib/http/server-message";
 
 import { useUpdateIdentityMutation } from "../profile.api";
 import {
@@ -17,7 +18,6 @@ import {
   type UpdateIdentityFormInput,
   type UpdateIdentityInput,
 } from "../schemas/profile.schema";
-import { serverMessage } from "./server-message";
 
 /** zod messages in profile.schema.ts are keys of `Profile.validation`. */
 const VALIDATION_KEYS = ["nationalIdInvalid", "postalCodeInvalid"] as const;

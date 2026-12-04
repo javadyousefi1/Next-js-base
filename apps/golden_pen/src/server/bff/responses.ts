@@ -3,6 +3,7 @@ import { toApiError } from "@repo/http";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 
+import { reasonText, upstreamErrors } from "@/lib/http/upstream-errors";
 import { clearAuthCookies } from "@/server/auth/cookies";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -15,20 +16,6 @@ export function bffJson(body: unknown, { status = 200 }: { status?: number } = {
   return NULL_BODY_STATUSES.has(status)
     ? new NextResponse(null, { status, headers: NO_STORE })
     : NextResponse.json(body, { status, headers: NO_STORE });
-}
-
-/**
- * The error list of an upstream error body: the old `errors` array (`{ code, message }`), else the
- * new problem shape (`title` = code, `detail` = message) as a one-entry list. `undefined` when none.
- */
-function upstreamErrors(details: unknown, message: string): unknown[] | undefined {
-  if (!details || typeof details !== "object") return undefined;
-  if ("errors" in details && Array.isArray(details.errors)) return details.errors as unknown[];
-  const hasDetail = "detail" in details && typeof details.detail === "string";
-  if (hasDetail && "title" in details && typeof details.title === "string") {
-    return [{ code: details.title, message }];
-  }
-  return undefined;
 }
 
 /**
@@ -49,7 +36,8 @@ export function bffError(error: unknown): NextResponse {
 
   // 4xx: the upstream error codes (ProblemDetails `errors[]` or `title`) too, so the browser can map error codes.
   const errors = status < 500 ? upstreamErrors(apiError.details, message) : undefined;
-  const response = NextResponse.json(errors ? { message, errors } : { message }, {
+  const text = errors ? reasonText(errors, message) : message;
+  const response = NextResponse.json(errors ? { message: text, errors } : { message }, {
     status,
     headers,
   });

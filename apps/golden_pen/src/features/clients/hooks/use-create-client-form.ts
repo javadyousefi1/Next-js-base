@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 
 import { useInviteDialog } from "@/features/client-invites/hooks/use-invite-dialog";
-import { serverMessage } from "@/features/profile/hooks/server-message";
+import { serverMessage } from "@/lib/http/server-message";
 
 import { isInvitationRequired, useCreateClientMutation } from "../clients.api";
 import { inviteDefaultsFor } from "../invite-defaults";

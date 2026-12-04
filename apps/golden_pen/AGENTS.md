@@ -30,7 +30,10 @@ Cross-feature refresh is explicit: a mutation that changes users or invite links
 - `features/auth/auth.backend.ts` is the ONLY file that knows the backend's auth contract
   (`/auth/login|request-otp|resend-otp|verify-otp|register|refresh-token|logout`, `/users/me`). Endpoint paths live in the feature that owns them (`AUTH_ENDPOINTS`, `USERS_ENDPOINT`, …).
 - `REGISTER_ROLE_ID = 2` (lawyer): this panel registers lawyers. Roles: `super-admin`, `lawyer`, `intern`, `client`.
-- Errors are problem responses: `title` = code, `detail` = message (`bffError` also forwards the old `errors[].code`).
+- Errors are problem responses: `title` = code, `detail` = message; validation errors come as
+  `errors[{code, description, type}]`. `bffError` forwards a 4xx as `{message, errors[{code, message}]}`
+  (`lib/http/upstream-errors.ts`; `message` = the entries' texts, not the summary), and forms show it with
+  `upstreamReason` / `serverMessage` (`lib/http/server-message.ts`) before their own fallback text.
 
 ## Auth (BFF + two httpOnly cookies)
 

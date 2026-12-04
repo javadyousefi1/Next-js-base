@@ -3,6 +3,8 @@
 import type { ApiError } from "@repo/http";
 import { useTranslations } from "next-intl";
 
+import { upstreamReason } from "@/lib/http/server-message";
+
 /** zod messages in auth.schema.ts are i18n keys of `Auth.validation`. */
 const VALIDATION_KEYS = [
   "phoneInvalid",
@@ -25,9 +27,12 @@ export function useAuthMessages() {
     return key ? t(`validation.${key}`) : undefined;
   };
 
-  /** An `ApiError` → text for the form (`null` without an error). */
+  /** An `ApiError` → text for the form (`null` without an error): the server's reason, else by code. */
   const formError = (error: ApiError | null, rejectedAs: RejectedAs = "invalidCredentials") => {
     if (!error) return null;
+    // The backend's own reason (e.g. the password rules) beats a guess from the status.
+    const reason = upstreamReason(error);
+    if (reason) return reason;
     if (error.status === 409) return t("errors.phoneTaken");
     if (error.code === "NOT_FOUND") return t("errors.userNotFound");
     if (error.code === "UNAUTHORIZED" || error.code === "VALIDATION") {

@@ -3,7 +3,7 @@
 import type { ApiError } from "@repo/http";
 import { useTranslations } from "next-intl";
 
-import { serverMessage } from "@/features/profile/hooks/server-message";
+import { serverMessage } from "@/lib/http/server-message";
 
 import { identityErrorKind } from "../identity-requests.api";
 

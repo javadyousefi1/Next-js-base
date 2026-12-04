@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 
-import { serverMessage } from "@/features/profile/hooks/server-message";
+import { serverMessage } from "@/lib/http/server-message";
 
 import { useUpdateClientMutation } from "../clients.api";
 import type { ClientDetail } from "../schemas/client.schema";
